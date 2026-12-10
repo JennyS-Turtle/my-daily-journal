@@ -1,0 +1,2463 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#FBF9F5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="日常手札">
+  <title>日常手札・日記與記帳 APP</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- PWA 圖示與 Manifest 動態掛載點 -->
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
+  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="">
+  <link id="pwa-manifest" rel="manifest" href="">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FBF9F5',
+            card: '#FFFFFF',
+            warmgray: '#F2EFE9',
+            morandi: {
+              sage: '#6B9080',
+              blue: '#5C80BC',
+              rose: '#D98A9C',
+              ochre: '#D4A373',
+              slate: '#5C677D',
+              text: '#4A4238',
+              muted: '#8C867E'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #E2DDD5;
+      border-radius: 9999px;
+    }
+    body {
+      background-color: #EFECE6;
+      color: #4A4238;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-modal {
+      animation: fadeInScale 0.2s ease-out forwards;
+    }
+    .pie-slice {
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+      transform-origin: 110px 110px;
+      cursor: pointer;
+    }
+    .pie-slice:hover {
+      opacity: 0.9;
+    }
+    /* 讓透明的原生 date input 完整覆蓋在自訂日期按鈕上，點擊任何位置都能開啟原生月曆 */
+    .native-date-overlay::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center items-start sm:py-5">
+
+  <!-- 手機直向主容器 -->
+  <div id="app-container" class="w-full max-w-md min-h-screen sm:min-h-[840px] sm:max-h-[900px] bg-cream sm:rounded-[2rem] sm:shadow-2xl sm:border sm:border-[#E6E1D8] flex flex-col relative overflow-hidden">
+
+    <!-- ==================== 頂部狀態列 ==================== -->
+    <header class="bg-cream/95 backdrop-blur-md sticky top-0 z-20 px-3.5 pt-3.5 pb-3 border-b border-[#EAE5DC]">
+      <!-- 第一列：品牌識別 + 右側功能按鈕（趨勢 / 安裝 / 備份） -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[11px] font-extrabold tracking-wider text-morandi-muted uppercase whitespace-nowrap">DAILY PWA</span>
+          <span id="pwa-installed-badge" class="hidden text-[10px] font-bold bg-morandi-sage/15 text-morandi-sage px-2 py-0.5 rounded-full whitespace-nowrap">APP</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openTrendModal()" class="flex items-center gap-1 text-xs font-bold bg-morandi-ochre/15 hover:bg-morandi-ochre/25 text-[#B87D4B] px-2.5 py-1.5 rounded-full active:scale-95 transition whitespace-nowrap">
+            <span>📈</span>
+            <span>趨勢</span>
+          </button>
+
+          <button id="btn-install-pwa" onclick="triggerInstallPWA()" class="flex items-center gap-1 text-xs font-bold bg-morandi-sage/15 hover:bg-morandi-sage/25 text-morandi-sage px-2.5 py-1.5 rounded-full active:scale-95 transition whitespace-nowrap">
+            <span>📲</span>
+            <span>安裝</span>
+          </button>
+
+          <button onclick="openBackupModal()" class="relative flex items-center gap-1 text-xs font-semibold bg-warmgray hover:bg-[#E7E1D6] text-morandi-text px-2.5 py-1.5 rounded-full active:scale-95 transition whitespace-nowrap">
+            <span>💾</span>
+            <span>備份</span>
+            <span id="backup-alert-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-cream" title="已超過 14 天未備份"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二列（分頁一專用）：單一統一日期切換列（解決窄螢幕日期被擠成 2... 的問題） -->
+      <div id="date-navigator" class="mt-2.5 flex items-center justify-between bg-warmgray rounded-2xl p-1 gap-1">
+        <button onclick="changeDay(-1)" class="p-2 rounded-xl hover:bg-white/80 active:scale-95 transition text-morandi-text shrink-0" aria-label="前一天">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+
+        <div class="flex-1 min-w-0 flex items-center justify-center gap-1.5">
+          <!-- 統一日期選擇膠囊（單一文字顯示 + 透明原生日期選擇器覆蓋） -->
+          <div class="relative inline-flex items-center justify-center gap-1 bg-white px-3 py-1.5 rounded-xl border border-[#E6E1D8] shadow-2xs cursor-pointer max-w-full">
+            <span id="current-date-display" class="text-xs sm:text-sm font-extrabold text-morandi-text tracking-tight whitespace-nowrap">2026/12/10 (四)</span>
+            <svg class="w-3.5 h-3.5 text-morandi-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"/></svg>
+            <input type="date" id="date-picker-input" onchange="onDatePickerChange(event)" class="native-date-overlay absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="選擇日期">
+          </div>
+
+          <span id="today-badge" class="text-[11px] font-bold bg-morandi-ochre text-white px-2 py-1 rounded-xl shrink-0 whitespace-nowrap">今天</span>
+          <button id="btn-back-today" onclick="goToToday()" class="hidden text-[11px] font-bold bg-morandi-sage text-white px-2 py-1 rounded-xl shrink-0 whitespace-nowrap active:scale-95 transition">
+            回今天
+          </button>
+        </div>
+
+        <button onclick="changeDay(1)" class="p-2 rounded-xl hover:bg-white/80 active:scale-95 transition text-morandi-text shrink-0" aria-label="下一天">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <!-- 第二列（分頁二與三專用）：年份與月份切換控制器 -->
+      <div id="month-navigator" class="hidden mt-2.5 flex items-center justify-between bg-warmgray rounded-2xl p-1">
+        <button onclick="changeMonth(-1)" class="p-2 rounded-xl hover:bg-white/80 active:scale-95 transition text-morandi-text shrink-0" aria-label="上個月">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <span id="current-month-display" class="text-sm font-extrabold text-morandi-text whitespace-nowrap">2026 年 12 月</span>
+        <button onclick="changeMonth(1)" class="p-2 rounded-xl hover:bg-white/80 active:scale-95 transition text-morandi-text shrink-0" aria-label="下個月">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 主要內容捲動區 ==================== -->
+    <main class="flex-1 overflow-y-auto px-3.5 pt-4 pb-28 space-y-4">
+
+      <!-- ==================== 分頁一：今日手札 ==================== -->
+      <section id="view-daily" class="space-y-4">
+
+        <!-- 卡片 1：今日心情 與 生理期勾選框 -->
+        <div id="mood-period-card" class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0] transition-colors duration-200">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>✨</span>
+              <span>今日心情與狀態</span>
+            </h2>
+            <label class="cursor-pointer select-none shrink-0">
+              <input type="checkbox" id="period-checkbox" onchange="togglePeriod()" class="sr-only peer">
+              <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-all whitespace-nowrap
+                          border-[#E5DFD7] bg-warmgray/60 text-morandi-muted
+                          peer-checked:bg-[#FCE4EC] peer-checked:border-[#F48FB1] peer-checked:text-[#C2185B] peer-checked:shadow-xs">
+                <span class="text-sm">🩸</span>
+                <span>生理期</span>
+                <span id="period-check-icon" class="ml-0.5 font-extrabold"></span>
+              </div>
+            </label>
+          </div>
+
+          <div id="daily-mood-selector" class="grid grid-cols-5 gap-1.5">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <!-- 卡片 2：今日待辦清單（預設：英文、運動） -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0] max-w-full overflow-hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>📋</span>
+              <span>今日待辦清單</span>
+            </h2>
+            <span id="todo-progress" class="text-xs font-semibold text-morandi-muted whitespace-nowrap">0 / 2 完成</span>
+          </div>
+
+          <ul id="todo-list" class="space-y-2 mb-3">
+            <!-- JS 動態生成 -->
+          </ul>
+
+          <form onsubmit="addCustomTodo(event)" class="flex items-center gap-2 w-full">
+            <input type="text" id="new-todo-input" placeholder="新增今日待辦事項..."
+              class="flex-1 min-w-0 bg-warmgray/70 text-sm rounded-2xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-morandi-sage/50 placeholder:text-morandi-muted/70">
+            <button type="submit" class="shrink-0 whitespace-nowrap bg-morandi-sage text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl active:scale-95 transition shadow-sm">
+              + 新增
+            </button>
+          </form>
+        </div>
+
+        <!-- 卡片 3：今日帳務 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0] max-w-full overflow-hidden">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <span>💰</span>
+              <span>今日帳務</span>
+            </h2>
+            <div class="flex items-center gap-1.5 text-xs font-bold min-w-0">
+              <span class="text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full whitespace-nowrap">支 $<span id="daily-expense-total">0</span></span>
+              <span class="text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full whitespace-nowrap">收 $<span id="daily-income-total">0</span></span>
+            </div>
+          </div>
+
+          <form onsubmit="addTransaction(event)" class="bg-warmgray/60 p-3 rounded-2xl space-y-2.5 mb-3 w-full">
+            <div class="flex items-center gap-2 w-full">
+              <div class="grid grid-cols-2 bg-white rounded-xl p-1 border border-[#E6E1D8] w-24 shrink-0">
+                <button type="button" id="type-expense-btn" onclick="setTxType('expense')" class="text-xs font-bold py-1.5 rounded-lg bg-rose-500 text-white transition">支出</button>
+                <button type="button" id="type-income-btn" onclick="setTxType('income')" class="text-xs font-bold py-1.5 rounded-lg text-morandi-muted transition">收入</button>
+              </div>
+              <select id="tx-category" class="flex-1 min-w-0 bg-white text-xs font-semibold text-morandi-text rounded-xl px-2.5 py-2 border border-[#E6E1D8] focus:outline-none">
+                <!-- JS 動態填充 -->
+              </select>
+            </div>
+
+            <div class="flex items-center gap-2 w-full">
+              <input type="number" id="tx-amount" placeholder="金額" min="1" step="any" required
+                class="w-24 min-w-0 shrink-0 bg-white text-sm font-bold rounded-xl px-3 py-2 border border-[#E6E1D8] focus:outline-none focus:ring-2 focus:ring-morandi-ochre/50">
+              <input type="text" id="tx-note" placeholder="備註 (如：午餐/房租)"
+                class="flex-1 min-w-0 bg-white text-xs rounded-xl px-3 py-2 border border-[#E6E1D8] focus:outline-none focus:ring-2 focus:ring-morandi-ochre/50">
+              <button type="submit" class="shrink-0 whitespace-nowrap bg-morandi-ochre text-white text-xs font-bold px-3.5 py-2 rounded-xl active:scale-95 transition shadow-sm">
+                記一筆
+              </button>
+            </div>
+          </form>
+
+          <ul id="daily-tx-list" class="space-y-2 max-h-52 overflow-y-auto">
+            <!-- JS 動態渲染 -->
+          </ul>
+        </div>
+
+        <!-- 卡片 4：今日日記 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>✍️</span>
+              <span>今日日記</span>
+            </h2>
+            <span id="diary-save-status" class="text-[11px] text-morandi-sage font-semibold opacity-0 transition-opacity duration-300 whitespace-nowrap">✓ 已自動儲存</span>
+          </div>
+          <textarea id="diary-textarea" rows="4" oninput="saveDiary()" placeholder="寫下今天發生的大小事、心情隨筆或感恩紀錄..."
+            class="w-full bg-warmgray/50 text-sm leading-relaxed text-morandi-text rounded-2xl p-3.5 focus:outline-none focus:ring-2 focus:ring-morandi-blue/40 placeholder:text-morandi-muted/60 resize-none"></textarea>
+        </div>
+
+      </section>
+
+      <!-- ==================== 分頁二：每月帳務總整 ==================== -->
+      <section id="view-finance" class="hidden space-y-4">
+
+        <!-- 月度收支總覽卡 -->
+        <div class="bg-gradient-to-br from-[#5C677D] to-[#465166] text-white rounded-3xl p-5 shadow-md">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-xs text-white/75 font-medium">本月結餘 (總收入 - 總支出)</p>
+            <span id="month-tx-count-badge" class="text-[11px] bg-white/15 px-2.5 py-0.5 rounded-full text-white/90 whitespace-nowrap">共 0 筆</span>
+          </div>
+          <div class="text-3xl font-bold tracking-tight mb-4">
+            $<span id="month-balance">0</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/15">
+            <div class="bg-white/10 rounded-2xl p-3">
+              <span class="text-[11px] text-white/75 block">本月總收入</span>
+              <span class="text-base font-bold text-emerald-300">+$<span id="month-income">0</span></span>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-3">
+              <span class="text-[11px] text-white/75 block">本月總支出 (含房屋)</span>
+              <span class="text-base font-bold text-rose-300">-$<span id="month-expense">0</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 每月固定支出模板 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span>📌</span>
+              <span>每月固定支出模板</span>
+            </h3>
+            <button onclick="applyRecurringToCurrentMonth()" class="shrink-0 whitespace-nowrap bg-morandi-ochre text-white text-xs font-bold px-3 py-1.5 rounded-2xl active:scale-95 transition shadow-xs">
+              ⚡ 一鍵匯入本月
+            </button>
+          </div>
+
+          <ul id="recurring-list" class="space-y-1.5 mb-2.5">
+            <!-- JS 動態生成 -->
+          </ul>
+
+          <form onsubmit="addRecurringItem(event)" class="flex items-center gap-1.5 w-full pt-2 border-t border-[#F0ECE4]">
+            <select id="rec-category" class="w-24 min-w-0 shrink-0 bg-warmgray/80 text-xs font-semibold text-morandi-text rounded-xl px-2 py-2 focus:outline-none">
+              <!-- JS 動態填充 -->
+            </select>
+            <input type="text" id="rec-note" placeholder="名稱" required
+              class="flex-1 min-w-0 bg-warmgray/80 text-xs rounded-xl px-2.5 py-2 focus:outline-none">
+            <input type="number" id="rec-amount" placeholder="金額" min="1" step="any" required
+              class="w-20 min-w-0 shrink-0 bg-warmgray/80 text-xs font-bold rounded-xl px-2.5 py-2 focus:outline-none">
+            <button type="submit" class="shrink-0 whitespace-nowrap bg-morandi-slate text-white text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition">
+              +存
+            </button>
+          </form>
+        </div>
+
+        <!-- 日常支出分類圓餅圖（自動排除房屋） -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>🍩</span>
+              <span>日常支出佔比</span>
+            </h3>
+          </div>
+
+          <div id="housing-exclude-note" class="hidden mb-2 px-3 py-2 rounded-xl bg-warmgray/70 text-xs text-morandi-muted flex items-center justify-between gap-2 whitespace-nowrap">
+            <span>🏠 已排除房屋支出</span>
+            <span class="font-bold text-morandi-text">$<span id="month-housing-amount">0</span></span>
+          </div>
+
+          <div id="expense-pie-container" class="flex flex-col items-center justify-center py-2">
+            <!-- JS 動態生成 -->
+          </div>
+
+          <div id="category-breakdown" class="space-y-2.5 mt-3 pt-3 border-t border-[#F0ECE4]">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <!-- 消費 × 心情小觀察 -->
+        <div id="finance-insight-card" class="bg-gradient-to-r from-[#FDF8F2] to-[#F7F3EB] rounded-3xl p-4 border border-[#EAE2D3] flex items-start gap-3">
+          <span class="text-xl shrink-0 mt-0.5">💡</span>
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-morandi-text mb-0.5">消費 × 心情小觀察</h4>
+            <p id="finance-insight-text" class="text-xs leading-relaxed text-morandi-muted">累積更多記帳與心情紀錄後，這裡會自動分析不同情緒下的日常消費習慣。</p>
+          </div>
+        </div>
+
+        <!-- 本月帳務明細 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <span>🧾</span>
+              <span>本月帳務明細</span>
+            </h3>
+            <div class="flex items-center gap-1 bg-warmgray p-1 rounded-xl text-[11px] font-bold shrink-0">
+              <button type="button" onclick="setMonthTxFilter('all')" id="filter-tx-all" class="px-2 py-0.5 rounded-lg bg-white text-morandi-text shadow-2xs transition">全部</button>
+              <button type="button" onclick="setMonthTxFilter('expense')" id="filter-tx-expense" class="px-2 py-0.5 rounded-lg text-morandi-muted transition">支出</button>
+              <button type="button" onclick="setMonthTxFilter('income')" id="filter-tx-income" class="px-2 py-0.5 rounded-lg text-morandi-muted transition">收入</button>
+            </div>
+          </div>
+          <ul id="month-tx-list" class="space-y-2">
+            <!-- JS 動態生成 -->
+          </ul>
+        </div>
+
+      </section>
+
+      <!-- ==================== 分頁三：每月狀態月曆 ==================== -->
+      <section id="view-calendar" class="hidden space-y-4">
+
+        <!-- 本月習慣達成統計卡片 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>📊</span>
+              <span>本月習慣達成統計</span>
+            </h3>
+            <span id="calendar-month-days-label" class="text-[11px] font-semibold text-morandi-muted whitespace-nowrap">本月共 31 天</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-emerald-50/75 border border-emerald-200/80 rounded-2xl p-3">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5 whitespace-nowrap">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#6B9080] inline-block"></span>
+                  運動
+                </span>
+                <span id="stat-sport-pct" class="text-xs font-extrabold text-emerald-600">0%</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span id="stat-sport-count" class="text-2xl font-extrabold text-emerald-900">0</span>
+                <span id="stat-sport-total" class="text-xs font-semibold text-emerald-700/80">/ 31 天</span>
+              </div>
+              <div class="w-full h-2 bg-emerald-200/70 rounded-full overflow-hidden">
+                <div id="stat-sport-bar" class="h-full bg-[#6B9080] rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="bg-blue-50/75 border border-blue-200/80 rounded-2xl p-3">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-blue-800 flex items-center gap-1.5 whitespace-nowrap">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#5C80BC] inline-block"></span>
+                  英文
+                </span>
+                <span id="stat-english-pct" class="text-xs font-extrabold text-blue-600">0%</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span id="stat-english-count" class="text-2xl font-extrabold text-blue-900">0</span>
+                <span id="stat-english-total" class="text-xs font-semibold text-blue-700/80">/ 31 天</span>
+              </div>
+              <div class="w-full h-2 bg-blue-200/70 rounded-full overflow-hidden">
+                <div id="stat-english-bar" class="h-full bg-[#5C80BC] rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 圖例說明列 -->
+        <div class="bg-card rounded-2xl px-3 py-2.5 shadow-sm border border-[#EDE8E0] flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-morandi-text">
+          <span class="flex items-center gap-1 whitespace-nowrap">😊 心情</span>
+          <span class="flex items-center gap-1 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full bg-[#6B9080] inline-block"></span> 運動</span>
+          <span class="flex items-center gap-1 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full bg-[#5C80BC] inline-block"></span> 英文</span>
+          <span class="flex items-center gap-1 whitespace-nowrap">
+            <span class="w-3 h-3 rounded-sm bg-[#FCE4EC] border border-[#F48FB1] inline-block"></span>
+            生理期
+          </span>
+          <span class="flex items-center gap-1 whitespace-nowrap">
+            <span class="w-3 h-3 rounded-sm bg-[#FFF5F7] border border-dashed border-[#F48FB1] inline-block"></span>
+            預計經期
+          </span>
+        </div>
+
+        <!-- 月曆主卡片 -->
+        <div class="bg-card rounded-3xl p-2.5 sm:p-3.5 shadow-sm border border-[#EDE8E0]">
+          <div class="grid grid-cols-7 text-center text-xs font-bold text-morandi-muted pb-2 border-b border-[#F0ECE4]">
+            <div class="text-rose-400">日</div>
+            <div>一</div>
+            <div>二</div>
+            <div>三</div>
+            <div>四</div>
+            <div>五</div>
+            <div class="text-blue-500">六</div>
+          </div>
+
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1 pt-2">
+            <!-- JS 動態渲染 -->
+          </div>
+
+          <p class="text-[11px] text-center text-morandi-muted mt-3">
+            💡 點擊任一日期格子可立即檢視或補登當日紀錄
+          </p>
+        </div>
+
+        <!-- 心情 × 習慣正能量觀察 -->
+        <div class="bg-gradient-to-r from-[#F3F7F4] to-[#EFF4F8] rounded-3xl p-4 border border-[#DCE5DF] flex items-start gap-3">
+          <span class="text-xl shrink-0 mt-0.5">🌱</span>
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-morandi-text mb-0.5">心情 × 習慣正能量觀察</h4>
+            <p id="calendar-insight-text" class="text-xs leading-relaxed text-morandi-muted">持續打卡運動與英文習慣後，這裡會自動計算你的好心情比例。</p>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- ==================== 底部三頁式導覽列 ==================== -->
+    <nav class="bg-white/95 backdrop-blur-md border-t border-[#EAE5DC] px-6 py-2.5 fixed sm:absolute bottom-0 w-full max-w-md z-20 flex justify-around items-center">
+      <button onclick="switchTab('daily')" id="nav-daily" class="nav-btn flex flex-col items-center gap-1 text-morandi-sage font-bold transition">
+        <div class="p-1.5 rounded-2xl bg-morandi-sage/15 nav-icon-bg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        </div>
+        <span class="text-[11px]">今日手札</span>
+      </button>
+
+      <button onclick="switchTab('finance')" id="nav-finance" class="nav-btn flex flex-col items-center gap-1 text-morandi-muted font-medium transition">
+        <div class="p-1.5 rounded-2xl nav-icon-bg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+        </div>
+        <span class="text-[11px]">每月帳務</span>
+      </button>
+
+      <button onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn flex flex-col items-center gap-1 text-morandi-muted font-medium transition">
+        <div class="p-1.5 rounded-2xl nav-icon-bg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        </div>
+        <span class="text-[11px]">狀態月曆</span>
+      </button>
+    </nav>
+
+    <!-- ==================== 彈窗 1：每日首次開啟心情打卡 ==================== -->
+    <div id="mood-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-cream w-full max-w-sm rounded-[2rem] p-6 shadow-2xl border border-[#EAE5DC] animate-modal text-center">
+        <div class="w-12 h-12 bg-morandi-ochre/15 text-morandi-ochre rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">
+          🌤️
+        </div>
+        <h3 class="text-lg font-bold text-morandi-text">今天的心情如何？</h3>
+        <p id="modal-date-subtitle" class="text-xs text-morandi-muted mt-1 mb-5">記錄每天的情緒，給自己一點溫柔的覺察</p>
+
+        <div id="modal-mood-options" class="grid grid-cols-5 gap-2 mb-5">
+          <!-- JS 動態生成 -->
+        </div>
+
+        <button onclick="closeMoodModal()" class="text-xs text-morandi-muted hover:text-morandi-text underline underline-offset-4 py-1">
+          稍後再填
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 彈窗 2：安裝成 Android 手機 APP 指南 ==================== -->
+    <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-cream w-full max-w-sm rounded-[2rem] p-6 shadow-2xl border border-[#EAE5DC] animate-modal">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-morandi-sage text-white flex items-center justify-center text-xl shadow-xs">📔</div>
+            <div>
+              <h3 class="text-base font-bold text-morandi-text">安裝至 Android 桌面</h3>
+              <p class="text-[11px] text-morandi-muted">全螢幕獨立視窗・離線也能隨時記帳</p>
+            </div>
+          </div>
+          <button onclick="closeInstallModal()" class="text-morandi-muted hover:text-morandi-text p-1 text-sm">✕</button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-[#EDE8E0] space-y-2.5 text-xs text-morandi-text leading-relaxed mb-4">
+          <div class="flex items-start gap-2">
+            <span class="w-5 h-5 rounded-full bg-morandi-sage/15 text-morandi-sage font-bold flex items-center justify-center shrink-0">1</span>
+            <p>將此單一 <code class="bg-warmgray px-1.5 py-0.5 rounded font-mono text-[11px]">index.html</code> 檔案免費託管至 <strong>GitHub Pages</strong>。</p>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="w-5 h-5 rounded-full bg-morandi-sage/15 text-morandi-sage font-bold flex items-center justify-center shrink-0">2</span>
+            <p>使用 Android 手機的 <strong>Chrome 瀏覽器</strong>開啟該網址。</p>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="w-5 h-5 rounded-full bg-morandi-sage/15 text-morandi-sage font-bold flex items-center justify-center shrink-0">3</span>
+            <p>點選 Chrome 右上角 <strong>「⋮」選單</strong> → 選擇 <strong>「加到主畫面」</strong> 或 <strong>「安裝應用程式」</strong>，手機桌面就會出現專屬 APP 圖示！</p>
+          </div>
+        </div>
+
+        <button onclick="closeInstallModal()" class="w-full bg-morandi-sage text-white text-xs font-bold py-3 rounded-2xl active:scale-95 transition">
+          我知道了
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 彈窗 3：資料備份與還原 ==================== -->
+    <div id="backup-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-cream w-full max-w-sm rounded-[2rem] p-6 shadow-2xl border border-[#EAE5DC] animate-modal">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-morandi-text flex items-center gap-1.5">
+            <span>💾</span> 本機資料與備份管理
+          </h3>
+          <button onclick="closeBackupModal()" class="text-morandi-muted hover:text-morandi-text p-1 text-sm">✕</button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-[#EDE8E0] mb-4 text-xs space-y-1">
+          <div class="flex justify-between">
+            <span class="text-morandi-muted">隱私儲存位置：</span>
+            <span class="font-bold text-morandi-text">手機本機安全儲存空間</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-morandi-muted">上次備份時間：</span>
+            <span id="last-backup-label" class="font-bold text-morandi-sage">尚未備份過</span>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <button onclick="exportBackup()" class="w-full flex items-center justify-center gap-2 bg-morandi-sage text-white text-xs font-bold py-3 rounded-2xl active:scale-95 transition shadow-xs">
+            <span>📤</span> 匯出 JSON 備份檔案（重設 14 天提醒）
+          </button>
+
+          <label class="w-full flex items-center justify-center gap-2 bg-white border border-[#E2DDD5] hover:bg-warmgray text-morandi-text text-xs font-bold py-3 rounded-2xl active:scale-95 transition cursor-pointer">
+            <span>📥</span> 從 JSON 備份檔案還原資料
+            <input type="file" accept=".json" onchange="importBackup(event)" class="hidden">
+          </label>
+
+          <button onclick="confirmClearAllData()" class="w-full text-[11px] text-rose-500 hover:text-rose-600 font-semibold py-2 mt-1">
+            🗑️ 清空所有紀錄與範例資料（重新開始）
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自訂確認重設彈窗 -->
+    <div id="confirm-clear-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-cream w-full max-w-xs rounded-[2rem] p-5 shadow-2xl border border-[#EAE5DC] animate-modal text-center">
+        <div class="text-2xl mb-2">⚠️</div>
+        <h4 class="text-sm font-bold text-morandi-text mb-1">確定要清空所有資料嗎？</h4>
+        <p class="text-xs text-morandi-muted mb-4">此動作會清除所有日記、帳務與月曆紀錄，建議先匯出 JSON 備份。</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="closeConfirmClearModal()" class="bg-warmgray text-morandi-text text-xs font-bold py-2.5 rounded-xl">取消</button>
+          <button onclick="executeClearAllData()" class="bg-rose-500 text-white text-xs font-bold py-2.5 rounded-xl">確定清空</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自訂提示訊息 Toast -->
+    <div id="toast-box" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-morandi-text text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg transition-all whitespace-nowrap">
+      提示訊息
+    </div>
+
+    <!-- ==================== 彈窗 4：近 12 個月長期趨勢分析（優化窄螢幕排版） ==================== -->
+    <div id="trend-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+      <div class="bg-cream w-full max-w-md h-[92vh] sm:h-[840px] rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl border border-[#EAE5DC] animate-modal flex flex-col overflow-hidden">
+        
+        <div class="bg-cream/95 backdrop-blur-md px-4 pt-4 pb-3 border-b border-[#EAE5DC] flex items-center justify-between shrink-0">
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold tracking-wider text-morandi-ochre uppercase">12-Month Insights</span>
+            <h3 class="text-base font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>📈</span>
+              <span>近 12 個月長期趨勢分析</span>
+            </h3>
+          </div>
+          <button onclick="closeTrendModal()" class="w-8 h-8 rounded-full bg-warmgray hover:bg-[#E5DFD5] text-morandi-text flex items-center justify-center text-sm font-bold active:scale-95 transition shrink-0" aria-label="關閉趨勢分析">
+            ✕
+          </button>
+        </div>
+
+        <div id="trend-modal-body" class="flex-1 overflow-y-auto px-3.5 py-4 space-y-4">
+          <!-- 由 JS 點擊按鈕時即時運算填充 -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==================== 1. PWA 動態圖示、Manifest 與離線快取初始化 ====================
+    let deferredInstallPrompt = null;
+
+    function initPWAConfig() {
+      const svgIcon = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#6B9080"/>
+          <rect x="96" y="76" width="320" height="360" rx="44" fill="#FBF9F5"/>
+          <rect x="132" y="76" width="24" height="360" fill="#D4A373"/>
+          <circle cx="276" cy="200" r="46" fill="#FCE4EC"/>
+          <text x="276" y="218" font-size="54" text-anchor="middle" font-family="sans-serif">🌤️</text>
+          <rect x="196" y="280" width="160" height="18" rx="9" fill="#D8D2C7"/>
+          <rect x="196" y="322" width="116" height="18" rx="9" fill="#E5DFD7"/>
+        </svg>
+      `.trim();
+      const iconDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+      document.getElementById('pwa-apple-icon').href = iconDataUri;
+      document.getElementById('pwa-favicon').href = iconDataUri;
+
+      const manifestObj = {
+        name: '日常手札・日記與記帳',
+        short_name: '日常手札',
+        description: '結合每日心情打卡、習慣追蹤、生理期週期與日常記帳的個人隨身手札',
+        start_url: window.location.href.split('#')[0],
+        display: 'standalone',
+        background_color: '#FBF9F5',
+        theme_color: '#FBF9F5',
+        orientation: 'portrait',
+        icons: [
+          { src: iconDataUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconDataUri, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+      document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+
+      if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+        const swCode = `
+          const CACHE_NAME = 'daily-journal-pwa-cache-v2';
+          self.addEventListener('install', (e) => {
+            self.skipWaiting();
+            e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll([self.location.href.split('#')[0]]).catch(() => {})));
+          });
+          self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(
+              fetch(e.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
+                  return res;
+                })
+                .catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        try {
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        } catch (e) {}
+      }
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        document.getElementById('pwa-installed-badge').classList.remove('hidden');
+        document.getElementById('btn-install-pwa').classList.add('hidden');
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+    }
+
+    async function triggerInstallPWA() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') showToast('正在安裝日常手札至主畫面！');
+        deferredInstallPrompt = null;
+      } else {
+        document.getElementById('install-modal').classList.remove('hidden');
+      }
+    }
+
+    function closeInstallModal() {
+      document.getElementById('install-modal').classList.add('hidden');
+    }
+
+    // ==================== 2. 常數與資料結構定義 ====================
+    const STORAGE_KEY = 'daily_journal_ledger_pwa_v1';
+    const RECURRING_KEY = 'daily_journal_recurring_v1';
+    const BACKUP_META_KEY = 'daily_journal_last_backup_ts';
+
+    const MOODS = [
+      { id: 'happy',   label: '開心', emoji: '😄', bg: 'bg-amber-100',   border: 'border-amber-400',   text: 'text-amber-700' },
+      { id: 'calm',    label: '平靜', emoji: '😌', bg: 'bg-emerald-100', border: 'border-emerald-400', text: 'text-emerald-700' },
+      { id: 'anxious', label: '焦慮', emoji: '😰', bg: 'bg-purple-100',  border: 'border-purple-400',  text: 'text-purple-700' },
+      { id: 'sad',     label: '難過', emoji: '😢', bg: 'bg-sky-100',     border: 'border-sky-400',     text: 'text-sky-700' },
+      { id: 'angry',   label: '生氣', emoji: '😡', bg: 'bg-rose-100',    border: 'border-rose-400',    text: 'text-rose-700' }
+    ];
+
+    const EXPENSE_CATEGORIES = [
+      { name: '餐飲', icon: '🍱', color: '#E09F5A' },
+      { name: '交通', icon: '🚌', color: '#6B9AC4' },
+      { name: '房屋', icon: '🏠', color: '#8D7B68' }, // 圓餅圖與趨勢日常支出自動排除
+      { name: '購物', icon: '🛍️', color: '#D97B8F' },
+      { name: '娛樂', icon: '🎬', color: '#9B89B3' },
+      { name: '醫療', icon: '💊', color: '#58B09C' },
+      { name: '其他', icon: '📌', color: '#8E9AAF' }
+    ];
+
+    const INCOME_CATEGORIES = [
+      { name: '薪資', icon: '💼', color: '#52997A' },
+      { name: '獎金', icon: '🎁', color: '#D4A373' },
+      { name: '其他', icon: '💰', color: '#8E9AAF' }
+    ];
+
+    function getCategoryMeta(catName) {
+      return EXPENSE_CATEGORIES.find(c => c.name === catName)
+          || INCOME_CATEGORIES.find(c => c.name === catName)
+          || { name: catName, icon: '📌', color: '#8E9AAF' };
+    }
+
+    function getLocalTodayStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getOffsetDateStr(offsetDays) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + offsetDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function parseDateStr(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateObjToStr(dt) {
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    let appData = {};
+    let recurringItems = [];
+    let currentTab = 'daily';
+    let selectedDate = getLocalTodayStr();
+    let viewYear = new Date().getFullYear();
+    let viewMonth = new Date().getMonth();
+    let currentTxType = 'expense';
+    let highlightedCategory = null;
+    let monthTxFilter = 'all';
+
+    // ==================== 3. 資料讀寫、固定支出模板與 14 天備份提醒 ====================
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          appData = JSON.parse(raw);
+        } else {
+          const legacyRaw = localStorage.getItem('daily_journal_ledger_v4') || localStorage.getItem('daily_journal_ledger_v3');
+          if (legacyRaw) {
+            appData = JSON.parse(legacyRaw);
+            saveData();
+          } else {
+            seedInitialDemoData();
+          }
+        }
+
+        const recRaw = localStorage.getItem(RECURRING_KEY);
+        if (recRaw) {
+          recurringItems = JSON.parse(recRaw);
+        } else {
+          recurringItems = [
+            { id: 'rec-1', category: '房屋', note: '每月房租', amount: 12000 },
+            { id: 'rec-2', category: '其他', note: '手機月租費', amount: 499 }
+          ];
+          saveRecurringData();
+        }
+      } catch (e) {
+        console.error('讀取資料失敗', e);
+        appData = {};
+      }
+      checkBackupReminder();
+    }
+
+    function seedInitialDemoData() {
+      const todayStr = getLocalTodayStr();
+      const d1 = getOffsetDateStr(-1);
+      const d2 = getOffsetDateStr(-2);
+      const d3 = getOffsetDateStr(-3);
+      const d4 = getOffsetDateStr(-4);
+
+      const now = new Date();
+      const historicalSamples = {};
+      const monthOffsets = [-10, -8, -6, -4, -3, -2, -1];
+      const sampleConfigs = [
+        { dailyExp: 6400, income: 40000, sportDays: 8, enDays: 10, mood: 'calm' },
+        { dailyExp: 7800, income: 40000, sportDays: 11, enDays: 14, mood: 'happy' },
+        { dailyExp: 9200, income: 42000, sportDays: 7, enDays: 12, mood: 'anxious' },
+        { dailyExp: 5900, income: 42000, sportDays: 14, enDays: 16, mood: 'happy' },
+        { dailyExp: 6800, income: 42000, sportDays: 16, enDays: 18, mood: 'calm' },
+        { dailyExp: 7300, income: 45000, sportDays: 18, enDays: 20, mood: 'happy' },
+        { dailyExp: 6100, income: 42000, sportDays: 20, enDays: 22, mood: 'happy' }
+      ];
+
+      monthOffsets.forEach((mOff, idx) => {
+        const targetDt = new Date(now.getFullYear(), now.getMonth() + mOff, 1);
+        const y = targetDt.getFullYear();
+        const m = targetDt.getMonth() + 1;
+        const cfg = sampleConfigs[idx];
+        const daysInM = new Date(y, m, 0).getDate();
+
+        const day01 = `${y}-${String(m).padStart(2, '0')}-01`;
+        const day12 = `${y}-${String(m).padStart(2, '0')}-12`;
+        historicalSamples[day01] = {
+          mood: cfg.mood,
+          period: false,
+          todos: [
+            { id: 'default-en', text: '英文', done: true, isDefault: true },
+            { id: 'default-sport', text: '運動', done: true, isDefault: true }
+          ],
+          transactions: [
+            { id: `h-inc-${idx}`, type: 'income', category: '薪資', amount: cfg.income, note: '月薪入帳' },
+            { id: `h-house-${idx}`, type: 'expense', category: '房屋', amount: 12000, note: '每月房租' },
+            { id: `h-food-${idx}`, type: 'expense', category: '餐飲', amount: Math.round(cfg.dailyExp * 0.55), note: '日常餐飲' }
+          ],
+          diary: `${m} 月初規劃紀錄`
+        };
+
+        historicalSamples[day12] = {
+          mood: idx % 2 === 0 ? 'happy' : 'calm',
+          period: false,
+          todos: [
+            { id: 'default-en', text: '英文', done: true, isDefault: true },
+            { id: 'default-sport', text: '運動', done: true, isDefault: true }
+          ],
+          transactions: [
+            { id: `h-shop-${idx}`, type: 'expense', category: '購物', amount: Math.round(cfg.dailyExp * 0.45), note: '生活採買' }
+          ],
+          diary: ''
+        };
+
+        for (let d = 2; d <= daysInM; d++) {
+          const dStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const isPeriodDay = d >= 6 && d <= 10;
+          const sportDone = d <= cfg.sportDays;
+          const enDone = d <= cfg.enDays;
+          if (historicalSamples[dStr]) {
+            historicalSamples[dStr].period = isPeriodDay;
+          } else if (isPeriodDay || sportDone || enDone) {
+            historicalSamples[dStr] = {
+              mood: d % 4 === 0 ? 'happy' : (d % 3 === 0 ? 'calm' : null),
+              period: isPeriodDay,
+              todos: [
+                { id: 'default-en', text: '英文', done: enDone, isDefault: true },
+                { id: 'default-sport', text: '運動', done: sportDone, isDefault: true }
+              ],
+              transactions: [],
+              diary: ''
+            };
+          }
+        }
+      });
+
+      appData = {
+        ...historicalSamples,
+        [d4]: {
+          mood: 'calm',
+          period: false,
+          todos: [
+            { id: 'default-en', text: '英文', done: true, isDefault: true },
+            { id: 'default-sport', text: '運動', done: true, isDefault: true }
+          ],
+          transactions: [
+            { id: 'demo-0', type: 'expense', category: '房屋', amount: 12000, note: '本月房租' }
+          ],
+          diary: '月初整理好帳單與房間，心情平靜踏實。'
+        },
+        [d3]: {
+          mood: 'happy',
+          period: true,
+          todos: [
+            { id: 'default-en', text: '英文', done: true, isDefault: true },
+            { id: 'default-sport', text: '運動', done: true, isDefault: true }
+          ],
+          transactions: [
+            { id: 'demo-1', type: 'income', category: '薪資', amount: 42000, note: '本月薪資入帳' },
+            { id: 'demo-2', type: 'expense', category: '餐飲', amount: 360, note: '下班聚餐' },
+            { id: 'demo-3', type: 'expense', category: '交通', amount: 1200, note: '通勤月票' }
+          ],
+          diary: '發薪日！運動完去吃了喜歡的義大利麵，超開心。'
+        },
+        [d2]: {
+          mood: 'calm',
+          period: true,
+          todos: [
+            { id: 'default-en', text: '英文', done: true, isDefault: true },
+            { id: 'default-sport', text: '運動', done: false, isDefault: true }
+          ],
+          transactions: [
+            { id: 'demo-4', type: 'expense', category: '醫療', amount: 320, note: '維他命補給' },
+            { id: 'demo-5', type: 'expense', category: '餐飲', amount: 180, note: '熱可可與晚餐' }
+          ],
+          diary: '生理期第二天讓身體好好休息，聽了 20 分鐘英文廣播。'
+        },
+        [d1]: {
+          mood: 'happy',
+          period: true,
+          todos: [
+            { id: 'default-en', text: '英文', done: false, isDefault: true },
+            { id: 'default-sport', text: '運動', done: true, isDefault: true }
+          ],
+          transactions: [
+            { id: 'demo-6', type: 'expense', category: '購物', amount: 1280, note: '秋冬針織外套' },
+            { id: 'demo-7', type: 'expense', category: '娛樂', amount: 350, note: '週末電影' }
+          ],
+          diary: '晚上做了 30 分鐘伸展運動，整個人神清氣爽！'
+        },
+        [todayStr]: {
+          mood: null,
+          period: false,
+          todos: [
+            { id: 'default-en', text: '英文', done: true, isDefault: true },
+            { id: 'default-sport', text: '運動', done: false, isDefault: true }
+          ],
+          transactions: [
+            { id: 'demo-8', type: 'expense', category: '餐飲', amount: 135, note: '早餐拿鐵與三明治' }
+          ],
+          diary: '早起完成了今日英文練習，準備迎接充實的一天！'
+        }
+      };
+      saveData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        showToast('儲存空間已滿，建議立即匯出備份');
+      }
+    }
+
+    function saveRecurringData() {
+      localStorage.setItem(RECURRING_KEY, JSON.stringify(recurringItems));
+    }
+
+    function checkBackupReminder() {
+      const lastTs = parseInt(localStorage.getItem(BACKUP_META_KEY) || '0', 10);
+      const recordDays = Object.keys(appData).length;
+      const dotEl = document.getElementById('backup-alert-dot');
+      const labelEl = document.getElementById('last-backup-label');
+
+      if (!lastTs) {
+        if (labelEl) labelEl.textContent = '尚未備份過（建議定期匯出）';
+        if (recordDays >= 3 && dotEl) dotEl.classList.remove('hidden');
+        return;
+      }
+
+      const diffDays = Math.floor((Date.now() - lastTs) / (1000 * 60 * 60 * 24));
+      const dt = new Date(lastTs);
+      const dateText = `${dt.getFullYear()}/${dt.getMonth() + 1}/${dt.getDate()}`;
+      if (labelEl) labelEl.textContent = `${dateText} (${diffDays} 天前)`;
+
+      if (diffDays >= 14 && dotEl) {
+        dotEl.classList.remove('hidden');
+      } else if (dotEl) {
+        dotEl.classList.add('hidden');
+      }
+    }
+
+    function ensureDayRecord(dateStr) {
+      if (!appData[dateStr]) {
+        appData[dateStr] = {
+          mood: null,
+          period: false,
+          todos: [
+            { id: 'default-en', text: '英文', done: false, isDefault: true },
+            { id: 'default-sport', text: '運動', done: false, isDefault: true }
+          ],
+          transactions: [],
+          diary: ''
+        };
+        saveData();
+      } else if (!Array.isArray(appData[dateStr].todos)) {
+        appData[dateStr].todos = [
+          { id: 'default-en', text: '英文', done: false, isDefault: true },
+          { id: 'default-sport', text: '運動', done: false, isDefault: true }
+        ];
+      }
+      return appData[dateStr];
+    }
+
+    // ==================== 4. 每日首次開啟心情打卡彈窗 ====================
+    function checkFirstOpenMoodModal() {
+      const todayStr = getLocalTodayStr();
+      const todayRecord = ensureDayRecord(todayStr);
+
+      if (!todayRecord.mood) {
+        const modal = document.getElementById('mood-modal');
+        const container = document.getElementById('modal-mood-options');
+        document.getElementById('modal-date-subtitle').textContent = `${formatDateCompact(todayStr)}・記錄此刻的心情`;
+
+        container.innerHTML = MOODS.map(m => `
+          <button onclick="selectMoodFromModal('${m.id}')"
+            class="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-white border border-[#EAE5DC] hover:${m.bg} hover:${m.border} active:scale-95 transition shadow-xs">
+            <span class="text-2xl mb-1">${m.emoji}</span>
+            <span class="text-xs font-bold text-morandi-text">${m.label}</span>
+          </button>
+        `).join('');
+
+        modal.classList.remove('hidden');
+      }
+    }
+
+    function selectMoodFromModal(moodId) {
+      const todayStr = getLocalTodayStr();
+      const record = ensureDayRecord(todayStr);
+      record.mood = moodId;
+      saveData();
+      closeMoodModal();
+
+      renderDailyView();
+      renderCalendarView();
+      const moodObj = MOODS.find(m => m.id === moodId);
+      showToast(`已記錄今日心情：${moodObj.emoji} ${moodObj.label}`);
+    }
+
+    function closeMoodModal() {
+      document.getElementById('mood-modal').classList.add('hidden');
+    }
+
+    // ==================== 5. 分頁與日期導覽（修正首次切換即刻顯示） ====================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      highlightedCategory = null;
+
+      document.getElementById('view-daily').classList.toggle('hidden', tabName !== 'daily');
+      document.getElementById('view-finance').classList.toggle('hidden', tabName !== 'finance');
+      document.getElementById('view-calendar').classList.toggle('hidden', tabName !== 'calendar');
+
+      document.getElementById('date-navigator').classList.toggle('hidden', tabName !== 'daily');
+      document.getElementById('month-navigator').classList.toggle('hidden', tabName === 'daily');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-morandi-sage', 'font-bold');
+        btn.classList.add('text-morandi-muted', 'font-medium');
+        btn.querySelector('.nav-icon-bg').classList.remove('bg-morandi-sage/15');
+      });
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.remove('text-morandi-muted', 'font-medium');
+      activeBtn.classList.add('text-morandi-sage', 'font-bold');
+      activeBtn.querySelector('.nav-icon-bg').classList.add('bg-morandi-sage/15');
+
+      // 每次切換分頁強制同步更新該視圖與月份文字，確保第一次切換就立刻顯示
+      updateMonthNavigatorText();
+      if (tabName === 'daily') {
+        renderDailyView();
+      } else if (tabName === 'finance') {
+        renderFinanceView();
+      } else if (tabName === 'calendar') {
+        renderCalendarView();
+      }
+    }
+
+    function changeDay(delta) {
+      const dt = parseDateStr(selectedDate);
+      dt.setDate(dt.getDate() + delta);
+      selectedDate = formatDateObjToStr(dt);
+      renderDailyView();
+    }
+
+    function onDatePickerChange(e) {
+      if (e.target.value) {
+        selectedDate = e.target.value;
+        renderDailyView();
+      }
+    }
+
+    function goToToday() {
+      selectedDate = getLocalTodayStr();
+      renderDailyView();
+      showToast('已回到今天');
+    }
+
+    function changeMonth(delta) {
+      highlightedCategory = null;
+      viewMonth += delta;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear--;
+      } else if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear++;
+      }
+      updateMonthNavigatorText();
+      renderFinanceView();
+      renderCalendarView();
+    }
+
+    function updateMonthNavigatorText() {
+      const el = document.getElementById('current-month-display');
+      if (el) {
+        el.textContent = `${viewYear} 年 ${viewMonth + 1} 月`;
+      }
+    }
+
+    function formatDateCompact(dateStr) {
+      const dt = parseDateStr(dateStr);
+      const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}/${m}/${d} (${weekDays[dt.getDay()]})`;
+    }
+
+    // ==================== 6. 分頁一：【今日手札】 ====================
+    function renderDailyView() {
+      const record = ensureDayRecord(selectedDate);
+      const isToday = selectedDate === getLocalTodayStr();
+
+      document.getElementById('current-date-display').textContent = formatDateCompact(selectedDate);
+      document.getElementById('date-picker-input').value = selectedDate;
+      document.getElementById('today-badge').classList.toggle('hidden', !isToday);
+      document.getElementById('btn-back-today').classList.toggle('hidden', isToday);
+
+      const periodCheckbox = document.getElementById('period-checkbox');
+      const moodPeriodCard = document.getElementById('mood-period-card');
+      periodCheckbox.checked = !!record.period;
+      document.getElementById('period-check-icon').textContent = record.period ? '✓' : '';
+
+      if (record.period) {
+        moodPeriodCard.classList.remove('bg-card', 'border-[#EDE8E0]');
+        moodPeriodCard.classList.add('bg-[#FCE8EC]/70', 'border-[#F48FB1]');
+      } else {
+        moodPeriodCard.classList.remove('bg-[#FCE8EC]/70', 'border-[#F48FB1]');
+        moodPeriodCard.classList.add('bg-card', 'border-[#EDE8E0]');
+      }
+
+      const moodSelector = document.getElementById('daily-mood-selector');
+      moodSelector.innerHTML = MOODS.map(m => {
+        const isSelected = record.mood === m.id;
+        return `
+          <button onclick="setDailyMood('${m.id}')"
+            class="flex flex-col items-center py-2 px-1 rounded-2xl border transition-all active:scale-95
+            ${isSelected ? `${m.bg} ${m.border} ${m.text} shadow-xs scale-105 font-bold` : 'bg-white/75 border-transparent text-morandi-muted hover:bg-warmgray'}">
+            <span class="text-xl mb-0.5">${m.emoji}</span>
+            <span class="text-[11px]">${m.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      renderTodoList(record);
+      renderDailyTransactions(record);
+      document.getElementById('diary-textarea').value = record.diary || '';
+    }
+
+    function setDailyMood(moodId) {
+      const record = ensureDayRecord(selectedDate);
+      record.mood = record.mood === moodId ? null : moodId;
+      saveData();
+      renderDailyView();
+      renderCalendarView();
+    }
+
+    function togglePeriod() {
+      const record = ensureDayRecord(selectedDate);
+      record.period = document.getElementById('period-checkbox').checked;
+      saveData();
+      renderDailyView();
+      renderCalendarView();
+    }
+
+    function renderTodoList(record) {
+      const listEl = document.getElementById('todo-list');
+      const doneCount = record.todos.filter(t => t.done).length;
+      document.getElementById('todo-progress').textContent = `${doneCount} / ${record.todos.length} 完成`;
+
+      listEl.innerHTML = record.todos.map(todo => {
+        let badgeHtml = '';
+        if (todo.id === 'default-sport') {
+          badgeHtml = '<span class="text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full font-bold shrink-0">每日習慣</span>';
+        } else if (todo.id === 'default-en') {
+          badgeHtml = '<span class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-bold shrink-0">每日習慣</span>';
+        }
+
+        return `
+          <li class="flex items-center justify-between bg-warmgray/45 px-3.5 py-2.5 rounded-2xl transition gap-2">
+            <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
+              <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="toggleTodo('${todo.id}')"
+                class="w-4 h-4 rounded-md accent-[#6B9080] cursor-pointer shrink-0">
+              <span class="text-sm truncate ${todo.done ? 'line-through text-morandi-muted' : 'text-morandi-text font-medium'}">
+                ${escapeHtml(todo.text)}
+              </span>
+              ${badgeHtml}
+            </label>
+            ${!todo.isDefault ? `
+              <button onclick="deleteTodo('${todo.id}')" class="text-morandi-muted hover:text-rose-500 p-1 text-xs shrink-0" title="刪除">
+                ✕
+              </button>
+            ` : ''}
+          </li>
+        `;
+      }).join('');
+    }
+
+    function toggleTodo(todoId) {
+      const record = ensureDayRecord(selectedDate);
+      const target = record.todos.find(t => t.id === todoId);
+      if (target) {
+        target.done = !target.done;
+        saveData();
+        renderTodoList(record);
+        renderCalendarView();
+      }
+    }
+
+    function addCustomTodo(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-todo-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const record = ensureDayRecord(selectedDate);
+      record.todos.push({
+        id: 'todo-' + Date.now(),
+        text: text,
+        done: false,
+        isDefault: false
+      });
+      input.value = '';
+      saveData();
+      renderTodoList(record);
+    }
+
+    function deleteTodo(todoId) {
+      const record = ensureDayRecord(selectedDate);
+      record.todos = record.todos.filter(t => t.id !== todoId);
+      saveData();
+      renderTodoList(record);
+    }
+
+    function populateCategorySelect() {
+      const selectEl = document.getElementById('tx-category');
+      const list = currentTxType === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+      selectEl.innerHTML = list.map(c => `<option value="${c.name}">${c.icon} ${c.name}</option>`).join('');
+
+      const recSelectEl = document.getElementById('rec-category');
+      if (recSelectEl) {
+        recSelectEl.innerHTML = EXPENSE_CATEGORIES.map(c => `<option value="${c.name}">${c.icon} ${c.name}</option>`).join('');
+      }
+    }
+
+    function setTxType(type) {
+      currentTxType = type;
+      const expBtn = document.getElementById('type-expense-btn');
+      const incBtn = document.getElementById('type-income-btn');
+      if (type === 'expense') {
+        expBtn.className = 'text-xs font-bold py-1.5 rounded-lg bg-rose-500 text-white transition';
+        incBtn.className = 'text-xs font-bold py-1.5 rounded-lg text-morandi-muted transition';
+      } else {
+        incBtn.className = 'text-xs font-bold py-1.5 rounded-lg bg-emerald-600 text-white transition';
+        expBtn.className = 'text-xs font-bold py-1.5 rounded-lg text-morandi-muted transition';
+      }
+      populateCategorySelect();
+    }
+
+    function addTransaction(e) {
+      e.preventDefault();
+      const amountEl = document.getElementById('tx-amount');
+      const noteEl = document.getElementById('tx-note');
+      const categoryEl = document.getElementById('tx-category');
+
+      const amount = parseFloat(amountEl.value);
+      if (isNaN(amount) || amount <= 0) return;
+
+      const record = ensureDayRecord(selectedDate);
+      record.transactions.unshift({
+        id: 'tx-' + Date.now(),
+        type: currentTxType,
+        category: categoryEl.value,
+        amount: amount,
+        note: noteEl.value.trim() || categoryEl.value
+      });
+
+      amountEl.value = '';
+      noteEl.value = '';
+      saveData();
+      renderDailyTransactions(record);
+      renderFinanceView();
+      showToast('已新增一筆帳務紀錄');
+    }
+
+    function deleteTransaction(txId) {
+      const record = ensureDayRecord(selectedDate);
+      record.transactions = record.transactions.filter(tx => tx.id !== txId);
+      saveData();
+      renderDailyTransactions(record);
+      renderFinanceView();
+    }
+
+    function renderDailyTransactions(record) {
+      let expTotal = 0;
+      let incTotal = 0;
+
+      record.transactions.forEach(tx => {
+        if (tx.type === 'expense') expTotal += tx.amount;
+        else incTotal += tx.amount;
+      });
+
+      document.getElementById('daily-expense-total').textContent = expTotal.toLocaleString();
+      document.getElementById('daily-income-total').textContent = incTotal.toLocaleString();
+
+      const listEl = document.getElementById('daily-tx-list');
+      if (record.transactions.length === 0) {
+        listEl.innerHTML = `<li class="text-xs text-center text-morandi-muted py-3">今日尚無收支紀錄</li>`;
+        return;
+      }
+
+      listEl.innerHTML = record.transactions.map(tx => {
+        const isExp = tx.type === 'expense';
+        const meta = getCategoryMeta(tx.category);
+        return `
+          <li class="flex items-center justify-between bg-warmgray/40 px-3 py-2 rounded-xl text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#E6E1D8] font-semibold shrink-0">
+                <span class="w-2 h-2 rounded-full inline-block" style="background-color: ${meta.color}"></span>
+                ${tx.category}
+              </span>
+              <span class="text-morandi-text truncate">${escapeHtml(tx.note)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 ml-2">
+              <span class="font-bold ${isExp ? 'text-rose-500' : 'text-emerald-600'}">
+                ${isExp ? '-' : '+'}$${tx.amount.toLocaleString()}
+              </span>
+              <button onclick="deleteTransaction('${tx.id}')" class="text-morandi-muted hover:text-rose-500 px-1" title="刪除">✕</button>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    let diarySaveTimer = null;
+    function saveDiary() {
+      const record = ensureDayRecord(selectedDate);
+      record.diary = document.getElementById('diary-textarea').value;
+      saveData();
+
+      const statusEl = document.getElementById('diary-save-status');
+      statusEl.classList.remove('opacity-0');
+      clearTimeout(diarySaveTimer);
+      diarySaveTimer = setTimeout(() => {
+        statusEl.classList.add('opacity-0');
+      }, 1500);
+    }
+
+    // ==================== 7. 分頁二：【每月帳務總整】 ====================
+    function renderRecurringList() {
+      const listEl = document.getElementById('recurring-list');
+      if (!listEl) return;
+
+      if (recurringItems.length === 0) {
+        listEl.innerHTML = `<li class="text-[11px] text-morandi-muted text-center py-2">尚未設定固定支出項目</li>`;
+        return;
+      }
+
+      listEl.innerHTML = recurringItems.map(item => {
+        const meta = getCategoryMeta(item.category);
+        return `
+          <li class="flex items-center justify-between bg-warmgray/50 px-3 py-1.5 rounded-xl text-xs gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#E6E1D8] font-semibold shrink-0">${meta.icon} ${item.category}</span>
+              <span class="text-morandi-text font-medium truncate">${escapeHtml(item.note)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-rose-500">$${item.amount.toLocaleString()}</span>
+              <button onclick="deleteRecurringItem('${item.id}')" class="text-morandi-muted hover:text-rose-500 px-1" title="移除">✕</button>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function addRecurringItem(e) {
+      e.preventDefault();
+      const catEl = document.getElementById('rec-category');
+      const noteEl = document.getElementById('rec-note');
+      const amtEl = document.getElementById('rec-amount');
+
+      const note = noteEl.value.trim();
+      const amount = parseFloat(amtEl.value);
+      if (!note || isNaN(amount) || amount <= 0) return;
+
+      recurringItems.push({
+        id: 'rec-' + Date.now(),
+        category: catEl.value,
+        note: note,
+        amount: amount
+      });
+
+      noteEl.value = '';
+      amtEl.value = '';
+      saveRecurringData();
+      renderRecurringList();
+      showToast('已加入固定支出模板');
+    }
+
+    function deleteRecurringItem(recId) {
+      recurringItems = recurringItems.filter(r => r.id !== recId);
+      saveRecurringData();
+      renderRecurringList();
+    }
+
+    function applyRecurringToCurrentMonth() {
+      if (recurringItems.length === 0) {
+        showToast('請先在下方新增固定支出項目');
+        return;
+      }
+
+      const firstDayStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`;
+      const dayRec = ensureDayRecord(firstDayStr);
+      let addedCount = 0;
+
+      recurringItems.forEach(item => {
+        const alreadyExists = dayRec.transactions.some(
+          tx => tx.type === 'expense' && tx.category === item.category && tx.note === item.note && tx.amount === item.amount
+        );
+        if (!alreadyExists) {
+          dayRec.transactions.push({
+            id: 'tx-rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            type: 'expense',
+            category: item.category,
+            amount: item.amount,
+            note: item.note
+          });
+          addedCount++;
+        }
+      });
+
+      if (addedCount > 0) {
+        saveData();
+        renderFinanceView();
+        if (selectedDate === firstDayStr) renderDailyView();
+        showToast(`已成功匯入 ${addedCount} 筆固定支出至 ${viewMonth + 1}/1`);
+      } else {
+        showToast(`${viewMonth + 1} 月的固定支出已全數匯入過囉！`);
+      }
+    }
+
+    function setMonthTxFilter(filterType) {
+      monthTxFilter = filterType;
+      ['all', 'expense', 'income'].forEach(type => {
+        const btn = document.getElementById(`filter-tx-${type}`);
+        if (type === filterType) {
+          btn.className = 'px-2 py-0.5 rounded-lg bg-white text-morandi-text shadow-2xs transition';
+        } else {
+          btn.className = 'px-2 py-0.5 rounded-lg text-morandi-muted transition';
+        }
+      });
+      renderFinanceView();
+    }
+
+    function deleteMonthTransaction(dateStr, txId) {
+      if (!appData[dateStr] || !Array.isArray(appData[dateStr].transactions)) return;
+      appData[dateStr].transactions = appData[dateStr].transactions.filter(tx => tx.id !== txId);
+      saveData();
+      renderFinanceView();
+      if (selectedDate === dateStr) renderDailyView();
+      showToast('已刪除此筆帳務紀錄');
+    }
+
+    function renderFinanceView() {
+      renderRecurringList();
+
+      const prefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+      let totalIncome = 0;
+      let totalExpense = 0;
+      let housingExpense = 0;
+      let dailyExpenseTotal = 0;
+      let dailyExpenseCount = 0;
+      const categoryMap = {};
+      const allMonthTxs = [];
+      const moodSpendStats = {};
+
+      Object.keys(appData).sort().reverse().forEach(dateStr => {
+        if (dateStr.startsWith(prefix)) {
+          const rec = appData[dateStr];
+          const txs = rec.transactions || [];
+          let dayDailyExpense = 0;
+
+          txs.forEach(tx => {
+            if (tx.type === 'income') {
+              totalIncome += tx.amount;
+            } else {
+              totalExpense += tx.amount;
+              if (tx.category === '房屋') {
+                housingExpense += tx.amount;
+              } else {
+                dailyExpenseTotal += tx.amount;
+                dailyExpenseCount++;
+                dayDailyExpense += tx.amount;
+                categoryMap[tx.category] = (categoryMap[tx.category] || 0) + tx.amount;
+              }
+            }
+            allMonthTxs.push({ ...tx, date: dateStr });
+          });
+
+          if (rec.mood && dayDailyExpense > 0) {
+            if (!moodSpendStats[rec.mood]) {
+              moodSpendStats[rec.mood] = { total: 0, days: 0 };
+            }
+            moodSpendStats[rec.mood].total += dayDailyExpense;
+            moodSpendStats[rec.mood].days += 1;
+          }
+        }
+      });
+
+      const balance = totalIncome - totalExpense;
+      document.getElementById('month-balance').textContent = balance.toLocaleString();
+      document.getElementById('month-income').textContent = totalIncome.toLocaleString();
+      document.getElementById('month-expense').textContent = totalExpense.toLocaleString();
+      document.getElementById('month-tx-count-badge').textContent = `共 ${allMonthTxs.length} 筆`;
+
+      const housingNoteEl = document.getElementById('housing-exclude-note');
+      if (housingExpense > 0) {
+        housingNoteEl.classList.remove('hidden');
+        document.getElementById('month-housing-amount').textContent = housingExpense.toLocaleString();
+      } else {
+        housingNoteEl.classList.add('hidden');
+      }
+
+      const sortedCats = Object.entries(categoryMap)
+        .map(([cat, amt]) => {
+          const meta = getCategoryMeta(cat);
+          return {
+            category: cat,
+            amount: amt,
+            pct: dailyExpenseTotal > 0 ? Math.round((amt / dailyExpenseTotal) * 1000) / 10 : 0,
+            color: meta.color,
+            icon: meta.icon
+          };
+        })
+        .sort((a, b) => b.amount - a.amount);
+
+      renderExpensePieChart(sortedCats, dailyExpenseTotal, dailyExpenseCount);
+      renderFinanceMoodInsight(moodSpendStats);
+
+      const filteredTxs = allMonthTxs.filter(tx => {
+        if (monthTxFilter === 'all') return true;
+        return tx.type === monthTxFilter;
+      });
+
+      const txListEl = document.getElementById('month-tx-list');
+      if (filteredTxs.length === 0) {
+        txListEl.innerHTML = `<li class="text-xs text-center text-morandi-muted py-5">目前篩選條件下尚無帳務紀錄喔！</li>`;
+      } else {
+        txListEl.innerHTML = filteredTxs.map(tx => {
+          const isExp = tx.type === 'expense';
+          const shortDate = tx.date.slice(5).replace('-', '/');
+          const meta = getCategoryMeta(tx.category);
+          return `
+            <li class="flex items-center justify-between bg-warmgray/45 hover:bg-warmgray px-3 py-2.5 rounded-2xl text-xs transition gap-2">
+              <div onclick="jumpToDate('${tx.date}')" class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                <span class="text-[11px] font-bold text-morandi-muted bg-white px-2 py-0.5 rounded-lg shrink-0">${shortDate}</span>
+                <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${meta.color}"></span>
+                <span class="font-bold text-morandi-text shrink-0">${tx.category}</span>
+                <span class="text-morandi-muted truncate">${escapeHtml(tx.note)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span onclick="jumpToDate('${tx.date}')" class="font-bold cursor-pointer ${isExp ? 'text-rose-500' : 'text-emerald-600'}">
+                  ${isExp ? '-' : '+'}$${tx.amount.toLocaleString()}
+                </span>
+                <button onclick="deleteMonthTransaction('${tx.date}', '${tx.id}')" class="text-morandi-muted hover:text-rose-500 px-1" title="刪除此筆">✕</button>
+              </div>
+            </li>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderFinanceMoodInsight(moodSpendStats) {
+      const insightEl = document.getElementById('finance-insight-text');
+      const entries = Object.entries(moodSpendStats).map(([mId, st]) => {
+        const mObj = MOODS.find(m => m.id === mId);
+        return { mood: mObj, avg: Math.round(st.total / st.days), days: st.days };
+      }).sort((a, b) => b.avg - a.avg);
+
+      if (entries.length === 0) {
+        insightEl.textContent = '累積更多日常記帳與心情打卡後，這裡會自動分析你在哪種情緒下最容易花錢。';
+        return;
+      }
+
+      const top = entries[0];
+      if (entries.length === 1) {
+        insightEl.innerHTML = `本月在 <strong>${top.mood.emoji} ${top.mood.label}</strong> 的日子共有 ${top.days} 天有日常消費，平均每日花費 <strong>$${top.avg.toLocaleString()}</strong>。`;
+      } else {
+        const lowest = entries[entries.length - 1];
+        insightEl.innerHTML = `本月在 <strong>${top.mood.emoji} ${top.mood.label}</strong> 時平均日消費最高（<strong>$${top.avg.toLocaleString()}</strong>），而在 <strong>${lowest.mood.emoji} ${lowest.mood.label}</strong> 時最節省（平均 <strong>$${lowest.avg.toLocaleString()}</strong>）。`;
+      }
+    }
+
+    function renderExpensePieChart(sortedCats, dailyExpenseTotal, dailyExpenseCount) {
+      const pieContainer = document.getElementById('expense-pie-container');
+      const breakdownEl = document.getElementById('category-breakdown');
+
+      if (sortedCats.length === 0 || dailyExpenseTotal <= 0) {
+        pieContainer.innerHTML = `
+          <div class="w-full py-8 flex flex-col items-center justify-center text-center bg-warmgray/35 rounded-2xl my-1">
+            <span class="text-3xl mb-2">🍵</span>
+            <p class="text-xs font-bold text-morandi-text">本月尚無日常消費紀錄</p>
+            <p class="text-[11px] text-morandi-muted mt-0.5">新增餐飲、交通、購物等日常支出後將自動繪製圓餅圖</p>
+          </div>
+        `;
+        breakdownEl.innerHTML = '';
+        return;
+      }
+
+      const cx = 110;
+      const cy = 110;
+      const outerR = 88;
+      const innerR = 54;
+      let startAngle = -Math.PI / 2;
+
+      const slicesSvg = sortedCats.map(item => {
+        const ratio = item.amount / dailyExpenseTotal;
+        const sliceAngle = ratio * Math.PI * 2;
+        const endAngle = startAngle + sliceAngle;
+        const isHighlighted = highlightedCategory === item.category;
+
+        let pathD = '';
+        if (sortedCats.length === 1) {
+          pathD = `
+            M ${cx} ${cy - outerR}
+            A ${outerR} ${outerR} 0 1 1 ${cx} ${cy + outerR}
+            A ${outerR} ${outerR} 0 1 1 ${cx} ${cy - outerR}
+            M ${cx} ${cy - innerR}
+            A ${innerR} ${innerR} 0 1 0 ${cx} ${cy + innerR}
+            A ${innerR} ${innerR} 0 1 0 ${cx} ${cy - innerR}
+            Z
+          `;
+        } else {
+          const x1 = cx + outerR * Math.cos(startAngle);
+          const y1 = cy + outerR * Math.sin(startAngle);
+          const x2 = cx + outerR * Math.cos(endAngle);
+          const y2 = cy + outerR * Math.sin(endAngle);
+          const x3 = cx + innerR * Math.cos(endAngle);
+          const y3 = cy + innerR * Math.sin(endAngle);
+          const x4 = cx + innerR * Math.cos(startAngle);
+          const y4 = cy + innerR * Math.sin(startAngle);
+          const largeArc = sliceAngle > Math.PI ? 1 : 0;
+
+          pathD = [
+            `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+            `A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+            `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+            `A ${innerR} ${innerR} 0 ${largeArc} 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+            'Z'
+          ].join(' ');
+        }
+
+        const midAngle = startAngle + sliceAngle / 2;
+        const offset = isHighlighted ? 6 : 0;
+        const tx = (Math.cos(midAngle) * offset).toFixed(2);
+        const ty = (Math.sin(midAngle) * offset).toFixed(2);
+
+        startAngle = endAngle;
+
+        return `
+          <path d="${pathD}"
+            fill="${item.color}"
+            stroke="#FFFFFF"
+            stroke-width="2.5"
+            class="pie-slice"
+            style="transform: translate(${tx}px, ${ty}px);"
+            onclick="toggleHighlightCategory('${item.category}')" />
+        `;
+      }).join('');
+
+      const activeItem = sortedCats.find(c => c.category === highlightedCategory);
+      const centerLabel = activeItem ? `${activeItem.icon} ${activeItem.category} (${activeItem.pct}%)` : `日常支出 (${dailyExpenseCount}筆)`;
+      const centerAmount = activeItem ? `$${activeItem.amount.toLocaleString()}` : `$${dailyExpenseTotal.toLocaleString()}`;
+      const centerColor = activeItem ? activeItem.color : '#4A4238';
+
+      pieContainer.innerHTML = `
+        <div class="relative w-[220px] h-[220px] flex items-center justify-center">
+          <svg viewBox="0 0 220 220" class="w-full h-full overflow-visible">
+            ${slicesSvg}
+          </svg>
+          <div onclick="toggleHighlightCategory(null)" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-auto cursor-pointer px-8 text-center">
+            <span class="text-[11px] font-bold text-morandi-muted truncate max-w-[100px]">${centerLabel}</span>
+            <span class="text-base font-extrabold tracking-tight mt-0.5 truncate max-w-[105px]" style="color: ${centerColor}">${centerAmount}</span>
+          </div>
+        </div>
+      `;
+
+      breakdownEl.innerHTML = sortedCats.map(item => {
+        const isHighlighted = highlightedCategory === item.category;
+        return `
+          <div onclick="toggleHighlightCategory('${item.category}')"
+            class="p-2 rounded-2xl transition cursor-pointer ${isHighlighted ? 'bg-warmgray ring-1 ring-morandi-ochre/50' : 'hover:bg-warmgray/45'}">
+            <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${item.color}"></span>
+                <span>${item.icon} ${item.category}</span>
+                <span class="text-[11px] font-medium text-morandi-muted">${item.pct}%</span>
+              </div>
+              <span class="font-bold text-morandi-text">$${item.amount.toLocaleString()}</span>
+            </div>
+            <div class="w-full h-2 bg-warmgray rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500" style="width: ${item.pct}%; background-color: ${item.color}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleHighlightCategory(categoryName) {
+      highlightedCategory = (!categoryName || highlightedCategory === categoryName) ? null : categoryName;
+      renderFinanceView();
+    }
+
+    // ==================== 8. 分頁三：【狀態月曆】 ====================
+    function calculatePredictedPeriodDates() {
+      const periodDates = Object.keys(appData)
+        .filter(d => appData[d] && appData[d].period)
+        .sort();
+
+      const predictedDatesSet = new Set();
+      if (periodDates.length === 0) return predictedDatesSet;
+
+      const cycleStarts = [];
+      let prevDt = null;
+      periodDates.forEach(dStr => {
+        const curDt = parseDateStr(dStr);
+        if (!prevDt || (curDt - prevDt) / (1000 * 60 * 60 * 24) > 3) {
+          cycleStarts.push(dStr);
+        }
+        prevDt = curDt;
+      });
+
+      let avgCycle = 28;
+      if (cycleStarts.length >= 2) {
+        let sumDiff = 0;
+        let validPairs = 0;
+        for (let i = 1; i < cycleStarts.length; i++) {
+          const diff = Math.round((parseDateStr(cycleStarts[i]) - parseDateStr(cycleStarts[i - 1])) / (1000 * 60 * 60 * 24));
+          if (diff >= 21 && diff <= 42) {
+            sumDiff += diff;
+            validPairs++;
+          }
+        }
+        if (validPairs > 0) avgCycle = Math.round(sumDiff / validPairs);
+      }
+
+      const lastStartDt = parseDateStr(cycleStarts[cycleStarts.length - 1]);
+      for (let c = 1; c <= 3; c++) {
+        const nextStart = new Date(lastStartDt);
+        nextStart.setDate(nextStart.getDate() + avgCycle * c);
+        for (let d = 0; d < 5; d++) {
+          const pDay = new Date(nextStart);
+          pDay.setDate(pDay.getDate() + d);
+          const pStr = formatDateObjToStr(pDay);
+          if (!appData[pStr] || !appData[pStr].period) {
+            predictedDatesSet.add(pStr);
+          }
+        }
+      }
+
+      return predictedDatesSet;
+    }
+
+    function renderCalendarView() {
+      const gridEl = document.getElementById('calendar-grid');
+      if (!gridEl) return;
+
+      const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayStr = getLocalTodayStr();
+      const predictedDatesSet = calculatePredictedPeriodDates();
+
+      let sportDoneDays = 0;
+      let englishDoneDays = 0;
+      let habitDaysWithPositiveMood = 0;
+      let habitDaysWithAnyMood = 0;
+      let html = '';
+
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        html += `<div class="h-20 rounded-2xl bg-warmgray/25"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const rec = appData[dateStr];
+        const isToday = dateStr === todayStr;
+
+        let moodEmoji = '';
+        let hasSport = false;
+        let hasEnglish = false;
+        let hasPeriod = false;
+        const isPredictedPeriod = predictedDatesSet.has(dateStr);
+
+        if (rec) {
+          if (rec.mood) {
+            const mObj = MOODS.find(m => m.id === rec.mood);
+            if (mObj) moodEmoji = mObj.emoji;
+          }
+          if (rec.period) hasPeriod = true;
+          if (Array.isArray(rec.todos)) {
+            const sportTodo = rec.todos.find(t => t.id === 'default-sport' || t.text === '運動');
+            const enTodo = rec.todos.find(t => t.id === 'default-en' || t.text === '英文');
+            if (sportTodo && sportTodo.done) {
+              hasSport = true;
+              sportDoneDays++;
+            }
+            if (enTodo && enTodo.done) {
+              hasEnglish = true;
+              englishDoneDays++;
+            }
+          }
+
+          if ((hasSport || hasEnglish) && rec.mood) {
+            habitDaysWithAnyMood++;
+            if (rec.mood === 'happy' || rec.mood === 'calm') {
+              habitDaysWithPositiveMood++;
+            }
+          }
+        }
+
+        let cellStyleClass = 'border border-[#EFECE6] bg-white hover:bg-warmgray/50';
+        if (hasPeriod && isToday) {
+          cellStyleClass = 'bg-[#FCE4EC] border-2 border-[#F48FB1] ring-2 ring-morandi-ochre/60';
+        } else if (hasPeriod) {
+          cellStyleClass = 'bg-[#FCE4EC] border border-[#F48FB1] hover:bg-[#F8BBD0]/55';
+        } else if (isPredictedPeriod && isToday) {
+          cellStyleClass = 'bg-[#FFF5F7] border-2 border-dashed border-[#F48FB1] ring-2 ring-morandi-ochre/60';
+        } else if (isPredictedPeriod) {
+          cellStyleClass = 'bg-[#FFF5F7] border border-dashed border-[#F48FB1] hover:bg-[#FCE4EC]/50';
+        } else if (isToday) {
+          cellStyleClass = 'border-2 border-morandi-ochre bg-morandi-ochre/10';
+        }
+
+        let dayTextClass = 'text-morandi-text';
+        if (hasPeriod) {
+          dayTextClass = 'text-[#C2185B]';
+        } else if (isPredictedPeriod) {
+          dayTextClass = 'text-[#D81B60]';
+        } else if (isToday) {
+          dayTextClass = 'text-morandi-ochre';
+        }
+
+        html += `
+          <button onclick="jumpToDate('${dateStr}')"
+            class="h-20 py-1.5 px-1 rounded-2xl overflow-hidden flex flex-col items-center justify-between transition active:scale-95 ${cellStyleClass}">
+            <span class="text-xs font-bold leading-none ${dayTextClass}">${day}</span>
+            <span class="text-base leading-none h-5 flex items-center justify-center">${moodEmoji}</span>
+            <div class="h-2.5 flex items-center justify-center gap-1.5 w-full">
+              ${hasSport ? `<span class="w-[7px] h-[7px] rounded-full bg-[#6B9080] shrink-0" title="運動完成"></span>` : ''}
+              ${hasEnglish ? `<span class="w-[7px] h-[7px] rounded-full bg-[#5C80BC] shrink-0" title="英文完成"></span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+
+      gridEl.innerHTML = html;
+
+      const sportPct = daysInMonth > 0 ? Math.round((sportDoneDays / daysInMonth) * 1000) / 10 : 0;
+      const englishPct = daysInMonth > 0 ? Math.round((englishDoneDays / daysInMonth) * 1000) / 10 : 0;
+
+      document.getElementById('calendar-month-days-label').textContent = `本月共 ${daysInMonth} 天`;
+
+      document.getElementById('stat-sport-count').textContent = sportDoneDays;
+      document.getElementById('stat-sport-total').textContent = `/ ${daysInMonth} 天`;
+      document.getElementById('stat-sport-pct').textContent = `${sportPct}%`;
+      document.getElementById('stat-sport-bar').style.width = `${sportPct}%`;
+
+      document.getElementById('stat-english-count').textContent = englishDoneDays;
+      document.getElementById('stat-english-total').textContent = `/ ${daysInMonth} 天`;
+      document.getElementById('stat-english-pct').textContent = `${englishPct}%`;
+      document.getElementById('stat-english-bar').style.width = `${englishPct}%`;
+
+      const calInsightEl = document.getElementById('calendar-insight-text');
+      if (habitDaysWithAnyMood === 0) {
+        calInsightEl.textContent = '本月完成運動或讀英文並記錄心情後，這裡會自動計算你的好心情比例。';
+      } else {
+        const positiveRate = Math.round((habitDaysWithPositiveMood / habitDaysWithAnyMood) * 100);
+        calInsightEl.innerHTML = `本月有完成 <strong>運動或英文</strong> 的日子裡，高達 <strong>${positiveRate}%</strong> 的時間心情維持在「😄 開心」或「😌 平靜」喔！`;
+      }
+    }
+
+    function jumpToDate(dateStr) {
+      selectedDate = dateStr;
+      switchTab('daily');
+      showToast(`已切換至 ${formatDateCompact(dateStr)}`);
+    }
+
+    // ==================== 9. 備份彈窗、匯出/匯入與清空資料 ====================
+    function openBackupModal() {
+      checkBackupReminder();
+      document.getElementById('backup-modal').classList.remove('hidden');
+    }
+
+    function closeBackupModal() {
+      document.getElementById('backup-modal').classList.add('hidden');
+    }
+
+    function exportBackup() {
+      const payload = {
+        version: 'pwa-v1',
+        exportedAt: new Date().toISOString(),
+        records: appData,
+        recurring: recurringItems
+      };
+      const dataStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `日常手札備份_${getLocalTodayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      localStorage.setItem(BACKUP_META_KEY, String(Date.now()));
+      checkBackupReminder();
+      closeBackupModal();
+      showToast('已匯出 JSON 備份，14 天提醒已重設');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.records) {
+              appData = parsed.records;
+              if (Array.isArray(parsed.recurring)) {
+                recurringItems = parsed.recurring;
+                saveRecurringData();
+              }
+            } else {
+              appData = parsed;
+            }
+            saveData();
+            closeBackupModal();
+            renderDailyView();
+            renderFinanceView();
+            renderCalendarView();
+            showToast('資料還原成功！');
+          } else {
+            showToast('檔案格式不正確');
+          }
+        } catch (err) {
+          showToast('讀取備份檔失敗，請確認格式');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function confirmClearAllData() {
+      closeBackupModal();
+      document.getElementById('confirm-clear-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmClearModal() {
+      document.getElementById('confirm-clear-modal').classList.add('hidden');
+    }
+
+    function executeClearAllData() {
+      appData = {};
+      saveData();
+      closeConfirmClearModal();
+      selectedDate = getLocalTodayStr();
+      renderDailyView();
+      renderFinanceView();
+      renderCalendarView();
+      switchTab('daily');
+      showToast('已清空所有紀錄，重新開始吧！');
+    }
+
+    // ==================== 10. 近 12 個月長期趨勢分析（優化窄螢幕排版，無右側裁切） ====================
+    let trendSelectedFinanceIdx = 11;
+    let trendSelectedHabitIdx = 11;
+    let cached12MonthStats = null;
+
+    function openTrendModal() {
+      cached12MonthStats = compute12MonthTrends();
+      trendSelectedFinanceIdx = 11;
+      trendSelectedHabitIdx = 11;
+      renderTrendModalContent();
+      document.getElementById('trend-modal').classList.remove('hidden');
+    }
+
+    function closeTrendModal() {
+      document.getElementById('trend-modal').classList.add('hidden');
+    }
+
+    function selectTrendFinanceMonth(idx) {
+      trendSelectedFinanceIdx = idx;
+      renderTrendModalContent();
+    }
+
+    function selectTrendHabitMonth(idx) {
+      trendSelectedHabitIdx = idx;
+      renderTrendModalContent();
+    }
+
+    function compute12MonthTrends() {
+      const now = new Date();
+      const months = [];
+
+      for (let i = 11; i >= 0; i--) {
+        const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const y = dt.getFullYear();
+        const m = dt.getMonth() + 1;
+        const prefix = `${y}-${String(m).padStart(2, '0')}`;
+        const daysInMonth = new Date(y, m, 0).getDate();
+
+        months.push({
+          year: y,
+          month: m,
+          prefix,
+          shortLabel: `${m}月`,
+          fullLabel: `${y}/${String(m).padStart(2, '0')}`,
+          daysInMonth,
+          dailyExpense: 0,
+          income: 0,
+          sportDays: 0,
+          englishDays: 0,
+          sportPct: 0,
+          englishPct: 0,
+          moodCounts: { happy: 0, calm: 0, anxious: 0, sad: 0, angry: 0 },
+          totalMoodDays: 0
+        });
+      }
+
+      const monthMap = {};
+      months.forEach(mObj => { monthMap[mObj.prefix] = mObj; });
+      const periodDatesIn12M = [];
+
+      Object.keys(appData).sort().forEach(dateStr => {
+        const prefix = dateStr.slice(0, 7);
+        const mObj = monthMap[prefix];
+        if (!mObj) return;
+
+        const rec = appData[dateStr];
+        if (!rec) return;
+
+        if (Array.isArray(rec.transactions)) {
+          rec.transactions.forEach(tx => {
+            if (tx.type === 'income') {
+              mObj.income += tx.amount;
+            } else if (tx.type === 'expense' && tx.category !== '房屋') {
+              mObj.dailyExpense += tx.amount;
+            }
+          });
+        }
+
+        if (Array.isArray(rec.todos)) {
+          const sp = rec.todos.find(t => t.id === 'default-sport' || t.text === '運動');
+          const en = rec.todos.find(t => t.id === 'default-en' || t.text === '英文');
+          if (sp && sp.done) mObj.sportDays++;
+          if (en && en.done) mObj.englishDays++;
+        }
+
+        if (rec.mood && mObj.moodCounts.hasOwnProperty(rec.mood)) {
+          mObj.moodCounts[rec.mood]++;
+          mObj.totalMoodDays++;
+        }
+
+        if (rec.period) {
+          periodDatesIn12M.push(dateStr);
+        }
+      });
+
+      let activeExpMonths = [];
+      let sumSportPct = 0;
+      let sumEnPct = 0;
+      const totalMoodCounts = { happy: 0, calm: 0, anxious: 0, sad: 0, angry: 0 };
+      let grandTotalMoodDays = 0;
+      let bestMoodMonth = null;
+      let bestPositiveRate = -1;
+
+      months.forEach(mObj => {
+        mObj.sportPct = mObj.daysInMonth > 0 ? Math.round((mObj.sportDays / mObj.daysInMonth) * 100) : 0;
+        mObj.englishPct = mObj.daysInMonth > 0 ? Math.round((mObj.englishDays / mObj.daysInMonth) * 100) : 0;
+        sumSportPct += mObj.sportPct;
+        sumEnPct += mObj.englishPct;
+
+        if (mObj.dailyExpense > 0) activeExpMonths.push(mObj);
+
+        Object.keys(totalMoodCounts).forEach(k => { totalMoodCounts[k] += mObj.moodCounts[k]; });
+        grandTotalMoodDays += mObj.totalMoodDays;
+
+        if (mObj.totalMoodDays >= 2) {
+          const posRate = Math.round(((mObj.moodCounts.happy + mObj.moodCounts.calm) / mObj.totalMoodDays) * 100);
+          if (posRate > bestPositiveRate) {
+            bestPositiveRate = posRate;
+            bestMoodMonth = { label: `${mObj.month}月`, rate: posRate };
+          }
+        }
+      });
+
+      const avgDailyExpense = activeExpMonths.length > 0
+        ? Math.round(activeExpMonths.reduce((acc, cur) => acc + cur.dailyExpense, 0) / activeExpMonths.length)
+        : 0;
+      const maxExpMonth = activeExpMonths.length > 0
+        ? activeExpMonths.reduce((max, cur) => cur.dailyExpense > max.dailyExpense ? cur : max, activeExpMonths[0])
+        : null;
+      const minExpMonth = activeExpMonths.length > 0
+        ? activeExpMonths.reduce((min, cur) => cur.dailyExpense < min.dailyExpense ? cur : min, activeExpMonths[0])
+        : null;
+
+      const cycleStarts = [];
+      let prevDt = null;
+      periodDatesIn12M.forEach(dStr => {
+        const curDt = parseDateStr(dStr);
+        if (!prevDt || (curDt - prevDt) / (1000 * 60 * 60 * 24) > 3) {
+          cycleStarts.push(dStr);
+        }
+        prevDt = curDt;
+      });
+
+      const cycleIntervals = [];
+      for (let i = 1; i < cycleStarts.length; i++) {
+        const diff = Math.round((parseDateStr(cycleStarts[i]) - parseDateStr(cycleStarts[i - 1])) / (1000 * 60 * 60 * 24));
+        if (diff >= 18 && diff <= 45) cycleIntervals.push(diff);
+      }
+
+      const periodStats = cycleIntervals.length > 0 ? {
+        avg: Math.round((cycleIntervals.reduce((a, b) => a + b, 0) / cycleIntervals.length) * 10) / 10,
+        min: Math.min(...cycleIntervals),
+        max: Math.max(...cycleIntervals),
+        count: cycleStarts.length
+      } : {
+        avg: null, min: null, max: null, count: cycleStarts.length
+      };
+
+      return {
+        months,
+        avgDailyExpense,
+        maxExpMonth,
+        minExpMonth,
+        avgSportPct: Math.round(sumSportPct / 12),
+        avgEnglishPct: Math.round(sumEnPct / 12),
+        totalMoodCounts,
+        grandTotalMoodDays,
+        bestMoodMonth,
+        periodStats
+      };
+    }
+
+    function buildDualLineChartSvg({ months, seriesA, seriesB, maxVal, activeIdx, onSelectFnName }) {
+      const W = 330;
+      const H = 144;
+      const padL = 12;
+      const padR = 12;
+      const padT = 16;
+      const padB = 22;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const safeMax = maxVal > 0 ? maxVal : 100;
+
+      const getCoord = (idx, val) => {
+        const x = padL + (idx / 11) * plotW;
+        const y = padT + plotH - (val / safeMax) * plotH;
+        return { x, y };
+      };
+
+      const gridLines = [0, 0.5, 1].map(ratio => {
+        const y = (padT + plotH - ratio * plotH).toFixed(1);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#EFECE6" stroke-width="1" stroke-dasharray="${ratio === 0 ? '0' : '3,3'}" />`;
+      }).join('');
+
+      const pointsA = seriesA.values.map((v, i) => getCoord(i, v));
+      const pointsB = seriesB.values.map((v, i) => getCoord(i, v));
+
+      const pathA = pointsA.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const pathB = pointsB.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+
+      const activeX = pointsA[activeIdx].x.toFixed(1);
+      const guideLine = `<line x1="${activeX}" y1="${padT - 4}" x2="${activeX}" y2="${padT + plotH}" stroke="#D4A373" stroke-width="1.2" stroke-dasharray="2,2" />`;
+
+      const nodesAndTargets = months.map((mObj, i) => {
+        const pA = pointsA[i];
+        const pB = pointsB[i];
+        const isSel = i === activeIdx;
+        const hitW = plotW / 11;
+        const hitX = (pA.x - hitW / 2).toFixed(1);
+
+        return `
+          <circle cx="${pB.x.toFixed(1)}" cy="${pB.y.toFixed(1)}" r="${isSel ? 4.5 : 2.5}" fill="#FFFFFF" stroke="${seriesB.color}" stroke-width="${isSel ? 2.5 : 1.8}" />
+          <circle cx="${pA.x.toFixed(1)}" cy="${pA.y.toFixed(1)}" r="${isSel ? 4.5 : 2.5}" fill="#FFFFFF" stroke="${seriesA.color}" stroke-width="${isSel ? 2.5 : 1.8}" />
+          <text x="${pA.x.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" font-weight="${isSel ? '800' : '600'}" fill="${isSel ? '#4A4238' : '#8C867E'}">${mObj.month}</text>
+          <rect x="${hitX}" y="0" width="${hitW.toFixed(1)}" height="${H}" fill="transparent" class="cursor-pointer" onclick="${onSelectFnName}(${i})" />
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">
+          ${gridLines}
+          ${guideLine}
+          <path d="${pathB}" fill="none" stroke="${seriesB.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${pathA}" fill="none" stroke="${seriesA.color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          ${nodesAndTargets}
+        </svg>
+      `;
+    }
+
+    function renderTrendModalContent() {
+      if (!cached12MonthStats) return;
+      const stats = cached12MonthStats;
+      const bodyEl = document.getElementById('trend-modal-body');
+
+      // 1. 財務雙折線圖
+      const selFinM = stats.months[trendSelectedFinanceIdx];
+      const maxFinVal = Math.max(...stats.months.map(m => Math.max(m.dailyExpense, m.income)), 1000);
+      const financeSvg = buildDualLineChartSvg({
+        months: stats.months,
+        seriesA: { color: '#D49A6A', values: stats.months.map(m => m.dailyExpense) },
+        seriesB: { color: '#6B9080', values: stats.months.map(m => m.income) },
+        maxVal: maxFinVal,
+        activeIdx: trendSelectedFinanceIdx,
+        onSelectFnName: 'selectTrendFinanceMonth'
+      });
+
+      // 2. 習慣雙折線圖
+      const selHabM = stats.months[trendSelectedHabitIdx];
+      const habitSvg = buildDualLineChartSvg({
+        months: stats.months,
+        seriesA: { color: '#6B9080', values: stats.months.map(m => m.sportPct) },
+        seriesB: { color: '#5C80BC', values: stats.months.map(m => m.englishPct) },
+        maxVal: 100,
+        activeIdx: trendSelectedHabitIdx,
+        onSelectFnName: 'selectTrendHabitMonth'
+      });
+
+      // 3. 心情溫度計
+      const moodBarSegments = stats.grandTotalMoodDays > 0
+        ? MOODS.map(m => {
+            const cnt = stats.totalMoodCounts[m.id] || 0;
+            const pct = (cnt / stats.grandTotalMoodDays) * 100;
+            const barColors = { happy: '#FBBF24', calm: '#34D399', anxious: '#A78BFA', sad: '#38BDF8', angry: '#FB7185' };
+            return pct > 0 ? `<div style="width: ${pct}%; background-color: ${barColors[m.id]}" class="h-full transition-all duration-500"></div>` : '';
+          }).join('')
+        : '<div class="w-full h-full bg-warmgray"></div>';
+
+      const moodGridHtml = MOODS.map(m => {
+        const cnt = stats.totalMoodCounts[m.id] || 0;
+        const pct = stats.grandTotalMoodDays > 0 ? Math.round((cnt / stats.grandTotalMoodDays) * 100) : 0;
+        return `
+          <div class="bg-warmgray/45 rounded-2xl py-2 px-1 flex flex-col items-center justify-center text-center">
+            <span class="text-lg leading-none mb-1">${m.emoji}</span>
+            <span class="text-[11px] font-bold text-morandi-text whitespace-nowrap">${m.label}</span>
+            <span class="text-[11px] font-extrabold text-morandi-muted mt-0.5 whitespace-nowrap">${pct}%</span>
+          </div>
+        `;
+      }).join('');
+
+      bodyEl.innerHTML = `
+        <!-- 區塊 1：過去 12 個月日常支出與收入走勢（標題與圖例分行排列，絕不裁切右側） -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-2.5">
+            <h4 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>💰</span>
+              <span>日常收支走勢 (不含房屋)</span>
+            </h4>
+            <div class="flex items-center gap-3 text-[11px] font-bold whitespace-nowrap">
+              <span class="flex items-center gap-1 text-[#B87D4B]"><span class="w-2 h-2 rounded-full bg-[#D49A6A]"></span>日常支出</span>
+              <span class="flex items-center gap-1 text-morandi-sage"><span class="w-2 h-2 rounded-full bg-[#6B9080]"></span>總收入</span>
+            </div>
+          </div>
+
+          <!-- 點選月份即時數據提示列（緊湊字級確保手機直向完全容納） -->
+          <div class="bg-warmgray/60 rounded-2xl px-2.5 py-2 mb-2 flex items-center justify-between gap-2 text-[11px] whitespace-nowrap">
+            <span class="font-extrabold text-morandi-text">${selFinM.fullLabel}</span>
+            <div class="flex items-center gap-2 font-bold">
+              <span class="text-[#B87D4B]">支 $${selFinM.dailyExpense.toLocaleString()}</span>
+              <span class="text-morandi-sage">收 $${selFinM.income.toLocaleString()}</span>
+            </div>
+          </div>
+
+          ${financeSvg}
+
+          <div class="grid grid-cols-3 gap-1.5 mt-2 pt-3 border-t border-[#F0ECE4] text-center">
+            <div class="bg-warmgray/45 rounded-2xl p-2">
+              <span class="text-[10px] font-semibold text-morandi-muted block whitespace-nowrap">月均日常支出</span>
+              <span class="text-[11px] font-extrabold text-morandi-text mt-0.5 block whitespace-nowrap">$${stats.avgDailyExpense.toLocaleString()}</span>
+            </div>
+            <div class="bg-rose-50/70 rounded-2xl p-2">
+              <span class="text-[10px] font-semibold text-rose-600/80 block whitespace-nowrap">最高支出月</span>
+              <span class="text-[11px] font-extrabold text-rose-700 mt-0.5 block whitespace-nowrap">${stats.maxExpMonth ? `${stats.maxExpMonth.shortLabel} $${stats.maxExpMonth.dailyExpense.toLocaleString()}` : '-'}</span>
+            </div>
+            <div class="bg-emerald-50/70 rounded-2xl p-2">
+              <span class="text-[10px] font-semibold text-emerald-700/80 block whitespace-nowrap">最低支出月</span>
+              <span class="text-[11px] font-extrabold text-emerald-800 mt-0.5 block whitespace-nowrap">${stats.minExpMonth ? `${stats.minExpMonth.shortLabel} $${stats.minExpMonth.dailyExpense.toLocaleString()}` : '-'}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 區塊 2：過去 12 個月習慣養成曲線（精簡數據膠囊防止貼邊裁切） -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-2.5">
+            <h4 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>🏃</span>
+              <span>年度習慣達成曲線</span>
+            </h4>
+            <div class="flex items-center gap-3 text-[11px] font-bold whitespace-nowrap">
+              <span class="flex items-center gap-1 text-morandi-sage"><span class="w-2 h-2 rounded-full bg-[#6B9080]"></span>運動</span>
+              <span class="flex items-center gap-1 text-morandi-blue"><span class="w-2 h-2 rounded-full bg-[#5C80BC]"></span>英文</span>
+            </div>
+          </div>
+
+          <div class="bg-warmgray/60 rounded-2xl px-2.5 py-2 mb-2 flex items-center justify-between gap-1.5 text-[11px] whitespace-nowrap">
+            <span class="font-extrabold text-morandi-text">${selHabM.fullLabel}</span>
+            <div class="flex items-center gap-2 font-bold">
+              <span class="text-morandi-sage">運動 ${selHabM.sportPct}% (${selHabM.sportDays}天)</span>
+              <span class="text-morandi-blue">英文 ${selHabM.englishPct}% (${selHabM.englishDays}天)</span>
+            </div>
+          </div>
+
+          ${habitSvg}
+
+          <div class="grid grid-cols-2 gap-2.5 mt-2 pt-3 border-t border-[#F0ECE4]">
+            <div class="bg-emerald-50/70 border border-emerald-200/60 rounded-2xl px-3 py-2 flex items-center justify-between whitespace-nowrap">
+              <span class="text-xs font-bold text-emerald-800">年均運動率</span>
+              <span class="text-sm font-extrabold text-morandi-sage">${stats.avgSportPct}%</span>
+            </div>
+            <div class="bg-blue-50/70 border border-blue-200/60 rounded-2xl px-3 py-2 flex items-center justify-between whitespace-nowrap">
+              <span class="text-xs font-bold text-blue-800">年均英文率</span>
+              <span class="text-sm font-extrabold text-morandi-blue">${stats.avgEnglishPct}%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 區塊 3：過去 12 個月心情溫度計 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h4 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>🌤️</span>
+              <span>近一年心情溫度計</span>
+            </h4>
+            ${stats.bestMoodMonth ? `
+              <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full whitespace-nowrap">
+                🏆 最佳 ${stats.bestMoodMonth.label} (${stats.bestMoodMonth.rate}%)
+              </span>
+            ` : ''}
+          </div>
+
+          <div class="w-full h-3 rounded-full overflow-hidden flex mb-3 bg-warmgray">
+            ${moodBarSegments}
+          </div>
+
+          <div class="grid grid-cols-5 gap-1.5">
+            ${moodGridHtml}
+          </div>
+        </div>
+
+        <!-- 區塊 4：過去 12 個月生理期週期統計 -->
+        <div class="bg-card rounded-3xl p-4 shadow-sm border border-[#EDE8E0]">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h4 class="text-sm font-bold text-morandi-text flex items-center gap-1.5 whitespace-nowrap">
+              <span>🌸</span>
+              <span>近一年生理期週期統計</span>
+            </h4>
+            <span class="text-[11px] font-semibold text-morandi-muted whitespace-nowrap">共記錄 ${stats.periodStats.count} 次</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-[#FCE4EC]/65 border border-[#F8BBD0] rounded-2xl p-2.5">
+              <span class="text-[10px] font-bold text-[#C2185B] block whitespace-nowrap">平均週期</span>
+              <span class="text-sm font-extrabold text-[#880E4F] mt-0.5 block whitespace-nowrap">${stats.periodStats.avg !== null ? `${stats.periodStats.avg} 天` : '資料累積中'}</span>
+            </div>
+            <div class="bg-warmgray/50 rounded-2xl p-2.5">
+              <span class="text-[10px] font-semibold text-morandi-muted block whitespace-nowrap">最短間隔</span>
+              <span class="text-sm font-extrabold text-morandi-text mt-0.5 block whitespace-nowrap">${stats.periodStats.min !== null ? `${stats.periodStats.min} 天` : '-'}</span>
+            </div>
+            <div class="bg-warmgray/50 rounded-2xl p-2.5">
+              <span class="text-[10px] font-semibold text-morandi-muted block whitespace-nowrap">最長間隔</span>
+              <span class="text-sm font-extrabold text-morandi-text mt-0.5 block whitespace-nowrap">${stats.periodStats.max !== null ? `${stats.periodStats.max} 天` : '-'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 11. 工具函式 ====================
+    function showToast(msg) {
+      const toast = document.getElementById('toast-box');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ==================== 12. 啟動應用程式（預先渲染全部三個分頁） ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      initPWAConfig();
+      loadData();
+      populateCategorySelect();
+      updateMonthNavigatorText();
+      // 啟動時立即渲染全部三個分頁，保證首次切換分頁秒開顯示
+      renderDailyView();
+      renderFinanceView();
+      renderCalendarView();
+      checkFirstOpenMoodModal();
+    });
+  </script>
+</body>
+</html>
+```
