@@ -1,158 +1,2057 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#FBF9F5">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="日常手札">
-  <title>日常手札・日記與記帳 APP</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#7B8C7A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="日常手札" />
+  <title>日常手札・日記與記帳</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%237B8C7A'/%3E%3Crect x='116' y='96' width='280' height='320' rx='36' fill='%23FAF8F5'/%3E%3Cpath d='M176 176h160M176 246h160M176 316h100' stroke='%237B8C7A' stroke-width='28' stroke-linecap='round'/%3E%3Ccircle cx='336' cy='316' r='22' fill='%23D99B66'/%3E%3C/svg%3E" />
+  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%237B8C7A'/%3E%3Crect x='116' y='96' width='280' height='320' rx='36' fill='%23FAF8F5'/%3E%3Cpath d='M176 176h160M176 246h160M176 316h100' stroke='%237B8C7A' stroke-width='28' stroke-linecap='round'/%3E%3Ccircle cx='336' cy='316' r='22' fill='%23D99B66'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #FAF8F5;
+      --card: #FFFFFF;
+      --soft: #F3EFEA;
+      --soft-hover: #EAE3DA;
+      --text: #3E3A35;
+      --muted: #8C8276;
+      --sage: #7B8C7A;
+      --sage-light: #EBF0EB;
+      --amber: #D99B66;
+      --amber-light: #FDF3E7;
+      --pink: #E58C9E;
+      --pink-bg: #FCE8EC;
+      --pink-border: #F2A5B5;
+      --blue: #5B8FB9;
+      --blue-light: #EBF3FA;
+      --border: #EDE7DF;
+      --danger: #D46A6A;
+      --shadow: 0 2px 10px rgba(62, 58, 53, 0.04);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+    body {
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+    .app-wrap {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 12px 14px 20px;
+    }
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .brand {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .pill-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--soft);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .pill-btn:active { transform: scale(0.96); }
+    .pill-btn.trend { background: #F7ECE3; }
+    .pill-btn.install { background: #E8F0F2; }
+    .backup-dot {
+      position: absolute;
+      top: -2px; right: -2px;
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: #FF3B6B;
+      border: 2px solid var(--bg);
+      display: none;
+    }
+    .backup-dot.show { display: block; }
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    /* Date Bar */
+    .date-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--soft);
+      border-radius: 999px;
+      padding: 6px 8px;
+      margin-bottom: 14px;
+      gap: 6px;
+    }
+    .nav-circle {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: var(--card);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .nav-circle:active { transform: scale(0.94); }
+    .date-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+    .date-picker-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--card);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      cursor: pointer;
+    }
+    .date-picker-pill input[type="date"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .today-chip {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--amber);
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
 
-  <!-- PWA 實體 Manifest 與圖示連結 -->
-  <link rel="manifest" href="./manifest.json">
-  <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
-  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="">
+    /* Cards */
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 15px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Mood Grid */
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .mood-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 9px 2px;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      background: var(--soft);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mood-btn .emoji { font-size: 22px; line-height: 1.1; }
+    .mood-btn .label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .mood-btn.active {
+      background: var(--amber-light);
+      border-color: var(--amber);
+    }
+    .mood-btn.active .label { color: var(--text); }
+
+    /* Physiology & Habits */
+    .period-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--soft);
+      border: 1.5px solid transparent;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .period-toggle.active {
+      background: var(--pink-bg);
+      border-color: var(--pink-border);
+    }
+    .period-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .period-status {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.8);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .period-toggle.active .period-status {
+      color: #B84A62;
+    }
+
+    .habit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .habit-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 13px;
+      background: var(--soft);
+      cursor: pointer;
+      gap: 8px;
+    }
+    .habit-item.done {
+      background: var(--sage-light);
+    }
+    .habit-main {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+    .check-circle {
+      width: 21px; height: 21px;
+      border-radius: 50%;
+      border: 2px solid #C5BDB2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #fff;
+      flex-shrink: 0;
+      background: #fff;
+    }
+    .habit-item.done .check-circle {
+      background: var(--sage);
+      border-color: var(--sage);
+    }
+    .habit-name {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .habit-item.done .habit-name {
+      text-decoration: line-through;
+      color: var(--sage);
+    }
+    .del-x {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      padding: 2px 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .inline-add {
+      display: flex;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .input-box {
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      min-width: 0;
+    }
+    .input-box:focus { border-color: var(--sage); background: #fff; }
+    .btn-solid {
+      border: none;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      background: var(--sage);
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-amber {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--amber);
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Journal */
+    .journal-area {
+      width: 100%;
+      min-height: 92px;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      background: var(--bg);
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      resize: vertical;
+      outline: none;
+    }
+    .journal-area:focus { border-color: var(--sage); background: #fff; }
+
+    /* Expense Form & List */
+    .tx-type-tabs {
+      display: flex;
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 3px;
+      margin-bottom: 10px;
+    }
+    .tx-type-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 7px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tx-type-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .cat-pill {
+      border: 1.5px solid transparent;
+      background: var(--soft);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-pill.active {
+      background: var(--amber-light);
+      border-color: var(--amber);
+    }
+    .tx-row-inputs {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr auto;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      background: var(--soft);
+      border-radius: 12px;
+      margin-top: 6px;
+      gap: 8px;
+    }
+    .tx-item-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+    .tx-cat-tag {
+      font-size: 12px;
+      font-weight: 700;
+      background: #fff;
+      padding: 2px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tx-note {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tx-amt {
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tx-amt.exp { color: #C85A5A; }
+    .tx-amt.inc { color: #3D8B68; }
+
+    /* Month Navigator */
+    .month-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+    }
+    .month-label {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Summary 3-col */
+    .sum-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .sum-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 6px;
+      text-align: center;
+    }
+    .sum-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 3px;
+      white-space: nowrap;
+    }
+    .sum-val {
+      font-size: 15px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Fixed Template */
+    .tpl-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 8px 11px;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .tpl-add-row {
+      display: grid;
+      grid-template-columns: auto 1.1fr 0.9fr auto;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .select-box {
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 8px 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+    }
+
+    /* Housing Exclusion Strip */
+    .housing-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      white-space: nowrap;
+    }
+
+    /* Donut Chart */
+    .donut-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .legend-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--soft);
+      border-radius: 11px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .color-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Calendar Grid */
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    .cal-cell {
+      aspect-ratio: 1 / 1.15;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1.5px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+      cursor: pointer;
+    }
+    .cal-cell.empty {
+      background: transparent;
+      cursor: default;
+    }
+    .cal-cell.period {
+      background: var(--pink-bg);
+      border-color: var(--pink-border);
+    }
+    .cal-cell.predicted {
+      border: 1.5px dashed var(--pink);
+      background: #FFF9FA;
+    }
+    .cal-cell.today-ring {
+      box-shadow: 0 0 0 2px var(--amber);
+    }
+    .cal-num {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .cal-mood {
+      font-size: 14px;
+      line-height: 1;
+      height: 15px;
+    }
+    .cal-dots {
+      display: flex;
+      gap: 3px;
+      height: 5px;
+    }
+    .h-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+    }
+    .h-dot.ex { background: #3D8B68; }
+    .h-dot.en { background: #4A7FB5; }
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .cal-leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    /* Insight Box */
+    .insight-box {
+      background: var(--sage-light);
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #465745;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      padding: 7px 12px calc(7px + env(safe-area-inset-bottom));
+      z-index: 40;
+    }
+    .bottom-inner {
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      border-radius: 14px;
+      padding: 7px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn .t-ico { font-size: 18px; line-height: 1.1; }
+    .tab-btn.active {
+      background: var(--sage-light);
+      color: var(--sage);
+    }
+
+    /* Views */
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* Modal */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(40, 36, 32, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal-mask.show { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg);
+      border-radius: 24px 24px 0 0;
+      padding: 16px 14px calc(24px + env(safe-area-inset-bottom));
+      box-shadow: 0 -6px 24px rgba(0,0,0,0.14);
+    }
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .close-btn {
+      border: none;
+      background: var(--soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Trend Specific */
+    .trend-legend-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      white-space: nowrap;
+    }
+    .trend-readout {
+      background: var(--soft);
+      border-radius: 11px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stat-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .stat-mini {
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+    .stat-mini .k {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      margin-bottom: 2px;
+    }
+    .stat-mini .v {
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .mood-bar-track {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--soft);
+      margin-bottom: 10px;
+    }
+    .mood-5-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .mood-5-box {
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 7px 2px;
+      text-align: center;
+    }
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #3E3A35;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 90;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <div class="app-wrap">
+    <!-- Top Bar -->
+    <div class="topbar">
+      <div class="brand">DAILY PWA</div>
+      <div class="top-actions">
+        <button class="pill-btn trend" onclick="openTrendModal()">📈 趨勢</button>
+        <button class="pill-btn install" onclick="triggerInstall()">📲 安裝</button>
+        <button class="pill-btn" onclick="openBackupModal()">
+          💾 備份
+          <span id="backupDot" class="backup-dot"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Date Selector Bar -->
+    <div class="date-bar">
+      <button class="nav-circle" onclick="shiftDay(-1)" aria-label="前一天">‹</button>
+      <div class="date-center">
+        <label class="date-picker-pill">
+          <span id="dateDisplay">2026/12/14 (一)</span>
+          <span>▾</span>
+          <input type="date" id="dateInput" onchange="onDatePick(this.value)" />
+        </label>
+        <button class="today-chip" onclick="goToday()">今天</button>
+      </div>
+      <button class="nav-circle" onclick="shiftDay(1)" aria-label="後一天">›</button>
+    </div>
+
+    <!-- VIEW 1: 今日手札 -->
+    <div id="view-today" class="view-section active">
+      <!-- Mood Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🌤️ 今日心情</div>
+          <span id="moodTag" class="badge">尚未選擇</span>
+        </div>
+        <div class="mood-grid" id="moodGrid"></div>
+      </div>
+
+      <!-- Habits & Physiology Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">✨ 生理與習慣打卡</div>
+          <span id="habitProgress" class="badge">0/2 完成</span>
+        </div>
+        <div id="periodToggle" class="period-toggle" onclick="togglePeriod()">
+          <div class="period-left">
+            <span>🌸</span>
+            <span>生理期紀錄</span>
+          </div>
+          <span id="periodStatus" class="period-status">未標記</span>
+        </div>
+        <div id="habitList" class="habit-list"></div>
+        <div class="inline-add">
+          <input id="newHabitInput" class="input-box" style="flex:1;" placeholder="新增今日待辦或習慣..." onkeydown="if(event.key==='Enter')addHabit()" />
+          <button class="btn-solid" onclick="addHabit()">+新增</button>
+        </div>
+      </div>
+
+      <!-- Daily Expense Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">💰 今日收支紀錄</div>
+          <span id="dayNetBadge" class="badge">淨額 $0</span>
+        </div>
+        <div class="tx-type-tabs">
+          <button id="typeExpBtn" class="tx-type-btn active" onclick="setTxType('expense')">支出</button>
+          <button id="typeIncBtn" class="tx-type-btn" onclick="setTxType('income')">收入</button>
+        </div>
+        <div id="catPills" class="cat-pills"></div>
+        <div class="tx-row-inputs">
+          <input id="txNoteInput" class="input-box" placeholder="項目名稱" onkeydown="if(event.key==='Enter')addTransaction()" />
+          <input id="txAmtInput" class="input-box" type="number" inputmode="numeric" placeholder="金額" onkeydown="if(event.key==='Enter')addTransaction()" />
+          <button class="btn-solid" onclick="addTransaction()">+記一筆</button>
+        </div>
+        <div id="todayTxList"></div>
+      </div>
+
+      <!-- Journal Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📝 隨手日記</div>
+          <span id="journalSavedTag" class="badge">自動儲存</span>
+        </div>
+        <textarea id="journalText" class="journal-area" placeholder="寫下今天發生的事、靈感或心情小記..." oninput="saveJournal(this.value)"></textarea>
+      </div>
+    </div>
+
+    <!-- VIEW 2: 每月帳務 -->
+    <div id="view-finance" class="view-section">
+      <div class="month-bar">
+        <button class="nav-circle" onclick="shiftMonth(-1)">‹</button>
+        <div id="finMonthLabel" class="month-label">2026年 12月</div>
+        <button class="nav-circle" onclick="shiftMonth(1)">›</button>
+      </div>
+
+      <div class="sum-grid">
+        <div class="sum-box">
+          <div class="sum-lbl">本月總收入</div>
+          <div id="mIncVal" class="sum-val" style="color:#3D8B68;">$0</div>
+        </div>
+        <div class="sum-box">
+          <div class="sum-lbl">本月總支出</div>
+          <div id="mExpVal" class="sum-val" style="color:#C85A5A;">$0</div>
+        </div>
+        <div class="sum-box">
+          <div class="sum-lbl">本月結餘</div>
+          <div id="mBalVal" class="sum-val">$0</div>
+        </div>
+      </div>
+
+      <!-- Fixed Expense Template -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div class="card-title">📌 每月固定支出模板</div>
+          <button class="btn-amber" onclick="applyFixedTemplates()">⚡ 一鍵匯入本月</button>
+        </div>
+        <div id="templateList"></div>
+        <div class="tpl-add-row">
+          <select id="tplCatSelect" class="select-box">
+            <option value="房屋">🏠 房屋</option>
+            <option value="餐飲">🍱 餐飲</option>
+            <option value="交通">🚇 交通</option>
+            <option value="購物">🛍️ 購物</option>
+            <option value="娛樂">🎮 娛樂</option>
+            <option value="醫療">💊 醫療</option>
+            <option value="其他">📌 其他</option>
+          </select>
+          <input id="tplNameInput" class="input-box" placeholder="名稱" />
+          <input id="tplAmtInput" class="input-box" type="number" inputmode="numeric" placeholder="金額" />
+          <button class="btn-solid" style="padding:8px 11px;" onclick="addTemplate()">+存</button>
+        </div>
+      </div>
+
+      <!-- Daily Expense Donut Chart -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div class="card-title">🍩 日常支出佔比</div>
+          <span id="dailyExpCountBadge" class="badge">0 筆</span>
+        </div>
+        <div class="housing-strip">
+          <span>🏠 已排除房屋支出</span>
+          <span id="housingExcludedVal">$0</span>
+        </div>
+        <div class="donut-wrap">
+          <div id="donutSvgBox"></div>
+          <div id="donutLegend" class="legend-grid"></div>
+        </div>
+        <div id="finInsightBox" class="insight-box"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: 狀態月曆 -->
+    <div id="view-calendar" class="view-section">
+      <div class="month-bar">
+        <button class="nav-circle" onclick="shiftMonth(-1)">‹</button>
+        <div id="calMonthLabel" class="month-label">2026年 12月</div>
+        <button class="nav-circle" onclick="shiftMonth(1)">›</button>
+      </div>
+
+      <div class="card">
+        <div class="cal-weekdays">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+        <div class="cal-legend">
+          <span class="cal-leg-item"><span class="h-dot ex"></span>運動</span>
+          <span class="cal-leg-item"><span class="h-dot en"></span>英文</span>
+          <span class="cal-leg-item"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--pink-bg);border:1px solid var(--pink-border);"></span>生理期</span>
+          <span class="cal-leg-item"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;border:1.5px dashed var(--pink);"></span>預計經期</span>
+        </div>
+        <div id="calInsightBox" class="insight-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <div class="bottom-inner">
+      <button id="nav-today" class="tab-btn active" onclick="switchTab('today')">
+        <span class="t-ico">✍️</span>
+        <span>今日手札</span>
+      </button>
+      <button id="nav-finance" class="tab-btn" onclick="switchTab('finance')">
+        <span class="t-ico">📊</span>
+        <span>每月帳務</span>
+      </button>
+      <button id="nav-calendar" class="tab-btn" onclick="switchTab('calendar')">
+        <span class="t-ico">🗓️</span>
+        <span>狀態月曆</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Trend Analysis Modal (12 Months) -->
+  <div id="trendModal" class="modal-mask" onclick="if(event.target===this)closeModal('trendModal')">
+    <div class="modal-sheet">
+      <div class="modal-top">
+        <div class="modal-title">📈 近 12 個月長期趨勢分析</div>
+        <button class="close-btn" onclick="closeModal('trendModal')">關閉</button>
+      </div>
+      <div id="trendBody"></div>
+    </div>
+  </div>
+
+  <!-- Backup Modal -->
+  <div id="backupModal" class="modal-mask" onclick="if(event.target===this)closeModal('backupModal')">
+    <div class="modal-sheet">
+      <div class="modal-top">
+        <div class="modal-title">💾 資料備份與還原</div>
+        <button class="close-btn" onclick="closeModal('backupModal')">關閉</button>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <p style="margin:0 0 12px;font-size:13px;color:var(--muted);font-weight:700;">
+          所有日記與帳務資料皆安全儲存在本機瀏覽器中。建議定期匯出 JSON 備份檔保存至手機或雲端。
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-solid" style="width:100%;padding:11px;" onclick="exportBackup()">⬇️ 匯出完整 JSON 備份檔</button>
+          <label class="pill-btn" style="justify-content:center;padding:11px;border-radius:12px;background:var(--soft);cursor:pointer;">
+            ⬆️ 從 JSON 檔案匯入還原
+            <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackup(event)" />
+          </label>
+        </div>
+        <div id="lastBackupInfo" style="margin-top:10px;font-size:12px;color:var(--muted);text-align:center;font-weight:700;"></div>
+      </div>
+    </div>
+  </div>
 
   <script>
+    // Safe Storage Wrapper (fallback to in-memory if storage restricted)
+    const memoryStore = {};
+    const safeStorage = {
+      get(key) {
+        try { return window.localStorage.getItem(key); }
+        catch (e) { return memoryStore[key] || null; }
+      },
+      set(key, val) {
+        try { window.localStorage.setItem(key, val); }
+        catch (e) { memoryStore[key] = val; }
+      }
+    };
+
+    const STORAGE_KEY = 'daily_journal_pwa_data_v1';
+    const MOODS = [
+      { id: 'happy', emoji: '😊', label: '開心', color: '#E58C9E' },
+      { id: 'calm', emoji: '😌', label: '平靜', color: '#7B8C7A' },
+      { id: 'tired', emoji: '🥱', label: '疲憊', color: '#8C9BA5' },
+      { id: 'anxious', emoji: '😰', label: '焦慮', color: '#D99B66' },
+      { id: 'sad', emoji: '😢', label: '低落', color: '#6E7FA8' }
+    ];
+    const EXP_CATS = [
+      { name: '餐飲', icon: '🍱', color: '#E57A8D' },
+      { name: '交通', icon: '🚇', color: '#5B9BD5' },
+      { name: '購物', icon: '🛍️', color: '#E69F54' },
+      { name: '娛樂', icon: '🎮', color: '#9B7EDE' },
+      { name: '醫療', icon: '💊', color: '#45B39D' },
+      { name: '房屋', icon: '🏠', color: '#8D7B68' },
+      { name: '其他', icon: '📌', color: '#95A5A6' }
+    ];
+    const INC_CATS = [
+      { name: '薪資', icon: '💼' },
+      { name: '獎金', icon: '🧧' },
+      { name: '投資', icon: '📈' },
+      { name: '其他收入', icon: '✨' }
+    ];
+
+    let appState = loadData();
+    let currentDate = getTodayStr();
+    let viewMonth = currentDate.slice(0, 7); // YYYY-MM
+    let currentTxType = 'expense';
+    let selectedCat = '餐飲';
+    let deferredInstallPrompt = null;
+
+    function getTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function loadData() {
+      try {
+        const raw = safeStorage.get(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.days) parsed.days = {};
+          if (!parsed.templates) parsed.templates = [];
+          return parsed;
+        }
+      } catch (e) {}
+      return {
+        days: {},
+        templates: [
+          { id: 'tpl1', category: '房屋', name: '每月房租', amount: 12000 },
+          { id: 'tpl2', category: '其他', name: '手機月租費', amount: 499 }
+        ],
+        lastBackupAt: Date.now()
+      };
+    }
+
+    function persistData() {
+      safeStorage.set(STORAGE_KEY, JSON.stringify(appState));
+      checkBackupReminder();
+    }
+
+    function ensureDay(dateStr) {
+      if (!appState.days[dateStr]) {
+        appState.days[dateStr] = {
+          mood: '',
+          period: false,
+          habits: [
+            { id: 'h_en', name: '英文', done: false },
+            { id: 'h_ex', name: '運動', done: false }
+          ],
+          transactions: [],
+          journal: ''
+        };
+      }
+      return appState.days[dateStr];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // Date navigation
+    function formatDateHeader(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const w = ['日', '一', '二', '三', '四', '五', '六'][dt.getDay()];
+      return `${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')} (${w})`;
+    }
+
+    function shiftDay(delta) {
+      const [y, m, d] = currentDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + delta);
+      currentDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      viewMonth = currentDate.slice(0, 7);
+      renderAll();
+    }
+
+    function onDatePick(val) {
+      if (!val) return;
+      currentDate = val;
+      viewMonth = currentDate.slice(0, 7);
+      renderAll();
+    }
+
+    function goToday() {
+      currentDate = getTodayStr();
+      viewMonth = currentDate.slice(0, 7);
+      renderAll();
+    }
+
+    function shiftMonth(delta) {
+      const [y, m] = viewMonth.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      viewMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      renderFinance();
+      renderCalendar();
+    }
+
+    // Tab switching
+    function switchTab(tab) {
+      ['today', 'finance', 'calendar'].forEach(id => {
+        document.getElementById('view-' + id).classList.toggle('active', id === tab);
+        document.getElementById('nav-' + id).classList.toggle('active', id === tab);
+      });
+      if (tab === 'today') renderToday();
+      if (tab === 'finance') renderFinance();
+      if (tab === 'calendar') renderCalendar();
+    }
+
+    // Render Today
+    function renderToday() {
+      document.getElementById('dateDisplay').textContent = formatDateHeader(currentDate);
+      document.getElementById('dateInput').value = currentDate;
+
+      const day = ensureDay(currentDate);
+
+      // Mood
+      const moodObj = MOODS.find(m => m.id === day.mood);
+      document.getElementById('moodTag').textContent = moodObj ? `${moodObj.emoji} ${moodObj.label}` : '尚未選擇';
+      document.getElementById('moodGrid').innerHTML = MOODS.map(m => `
+        <button class="mood-btn ${day.mood === m.id ? 'active' : ''}" onclick="setMood('${m.id}')">
+          <span class="emoji">${m.emoji}</span>
+          <span class="label">${m.label}</span>
+        </button>
+      `).join('');
+
+      // Period
+      const pEl = document.getElementById('periodToggle');
+      pEl.classList.toggle('active', !!day.period);
+      document.getElementById('periodStatus').textContent = day.period ? '經期中' : '未標記';
+
+      // Habits
+      const doneCount = day.habits.filter(h => h.done).length;
+      document.getElementById('habitProgress').textContent = `${doneCount}/${day.habits.length} 完成`;
+      document.getElementById('habitList').innerHTML = day.habits.map((h, idx) => `
+        <div class="habit-item ${h.done ? 'done' : ''}" onclick="toggleHabit(${idx})">
+          <div class="habit-main">
+            <span class="check-circle">${h.done ? '✓' : ''}</span>
+            <span class="habit-name">${escapeHtml(h.name)}</span>
+          </div>
+          ${idx >= 2 ? `<button class="del-x" onclick="event.stopPropagation();deleteHabit(${idx})">✕</button>` : ''}
+        </div>
+      `).join('');
+
+      // Categories
+      const cats = currentTxType === 'expense' ? EXP_CATS : INC_CATS;
+      if (!cats.some(c => c.name === selectedCat)) selectedCat = cats[0].name;
+      document.getElementById('catPills').innerHTML = cats.map(c => `
+        <button class="cat-pill ${selectedCat === c.name ? 'active' : ''}" onclick="selectCat('${c.name}')">
+          ${c.icon} ${c.name}
+        </button>
+      `).join('');
+
+      // Transactions
+      let dayInc = 0, dayExp = 0;
+      day.transactions.forEach(tx => {
+        if (tx.type === 'income') dayInc += Number(tx.amount) || 0;
+        else dayExp += Number(tx.amount) || 0;
+      });
+      const net = dayInc - dayExp;
+      document.getElementById('dayNetBadge').textContent = `淨額 ${net >= 0 ? '+' : ''}$${net.toLocaleString()}`;
+
+      const txListEl = document.getElementById('todayTxList');
+      if (day.transactions.length === 0) {
+        txListEl.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:13px;padding:8px 0;">今日尚無收支紀錄</div>`;
+      } else {
+        txListEl.innerHTML = day.transactions.map((tx, idx) => `
+          <div class="tx-item">
+            <div class="tx-item-left">
+              <span class="tx-cat-tag">${escapeHtml(tx.category)}</span>
+              <span class="tx-note">${escapeHtml(tx.note || tx.category)}</span>
+            </div>
+            <span class="tx-amt ${tx.type === 'income' ? 'inc' : 'exp'}">
+              ${tx.type === 'income' ? '+' : '-'}$${Number(tx.amount).toLocaleString()}
+            </span>
+            <button class="del-x" onclick="deleteTx(${idx})">✕</button>
+          </div>
+        `).join('');
+      }
+
+      // Journal
+      const jBox = document.getElementById('journalText');
+      if (document.activeElement !== jBox) {
+        jBox.value = day.journal || '';
+      }
+    }
+
+    function setMood(id) {
+      const day = ensureDay(currentDate);
+      day.mood = day.mood === id ? '' : id;
+      persistData();
+      renderToday();
+      renderCalendar();
+    }
+
+    function togglePeriod() {
+      const day = ensureDay(currentDate);
+      day.period = !day.period;
+      persistData();
+      renderToday();
+      renderCalendar();
+    }
+
+    function toggleHabit(idx) {
+      const day = ensureDay(currentDate);
+      if (day.habits[idx]) {
+        day.habits[idx].done = !day.habits[idx].done;
+        persistData();
+        renderToday();
+        renderCalendar();
+      }
+    }
+
+    function addHabit() {
+      const inp = document.getElementById('newHabitInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      const day = ensureDay(currentDate);
+      day.habits.push({ id: 'h_' + Date.now(), name, done: false });
+      inp.value = '';
+      persistData();
+      renderToday();
+    }
+
+    function deleteHabit(idx) {
+      const day = ensureDay(currentDate);
+      day.habits.splice(idx, 1);
+      persistData();
+      renderToday();
+    }
+
+    function setTxType(type) {
+      currentTxType = type;
+      document.getElementById('typeExpBtn').classList.toggle('active', type === 'expense');
+      document.getElementById('typeIncBtn').classList.toggle('active', type === 'income');
+      renderToday();
+    }
+
+    function selectCat(cat) {
+      selectedCat = cat;
+      renderToday();
+    }
+
+    function addTransaction() {
+      const noteInp = document.getElementById('txNoteInput');
+      const amtInp = document.getElementById('txAmtInput');
+      const amt = parseFloat(amtInp.value);
+      if (!amt || amt <= 0) {
+        showToast('請輸入有效金額');
+        return;
+      }
+      const day = ensureDay(currentDate);
+      day.transactions.push({
+        id: 'tx_' + Date.now(),
+        type: currentTxType,
+        category: selectedCat,
+        note: noteInp.value.trim() || selectedCat,
+        amount: amt
+      });
+      noteInp.value = '';
+      amtInp.value = '';
+      persistData();
+      renderToday();
+      renderFinance();
+      showToast('已新增紀錄');
+    }
+
+    function deleteTx(idx) {
+      const day = ensureDay(currentDate);
+      day.transactions.splice(idx, 1);
+      persistData();
+      renderToday();
+      renderFinance();
+    }
+
+    function saveJournal(val) {
+      const day = ensureDay(currentDate);
+      day.journal = val;
+      persistData();
+    }
+
+    // Render Finance
+    function renderFinance() {
+      const [y, m] = viewMonth.split('-').map(Number);
+      document.getElementById('finMonthLabel').textContent = `${y}年 ${m}月`;
+
+      let totalInc = 0, totalExp = 0, housingExp = 0, dailyExpCount = 0;
+      const catSums = {};
+      EXP_CATS.forEach(c => { if (c.name !== '房屋') catSums[c.name] = 0; });
+
+      Object.keys(appState.days).forEach(dStr => {
+        if (!dStr.startsWith(viewMonth)) return;
+        const txs = appState.days[dStr].transactions || [];
+        txs.forEach(tx => {
+          const amt = Number(tx.amount) || 0;
+          if (tx.type === 'income') {
+            totalInc += amt;
+          } else {
+            totalExp += amt;
+            if (tx.category === '房屋') {
+              housingExp += amt;
+            } else {
+              dailyExpCount++;
+              catSums[tx.category] = (catSums[tx.category] || 0) + amt;
+            }
+          }
+        });
+      });
+
+      const bal = totalInc - totalExp;
+      document.getElementById('mIncVal').textContent = `$${totalInc.toLocaleString()}`;
+      document.getElementById('mExpVal').textContent = `$${totalExp.toLocaleString()}`;
+      const balEl = document.getElementById('mBalVal');
+      balEl.textContent = `${bal >= 0 ? '' : '-'}$${Math.abs(bal).toLocaleString()}`;
+      balEl.style.color = bal >= 0 ? '#3E3A35' : '#C85A5A';
+
+      // Templates
+      const tplBox = document.getElementById('templateList');
+      if (appState.templates.length === 0) {
+        tplBox.innerHTML = `<div style="font-size:13px;color:var(--muted);text-align:center;padding:6px 0;">尚未設定固定支出項目</div>`;
+      } else {
+        tplBox.innerHTML = appState.templates.map((tpl, idx) => `
+          <div class="tpl-item">
+            <div class="tx-item-left">
+              <span class="tx-cat-tag">${escapeHtml(tpl.category)}</span>
+              <span class="tx-note">${escapeHtml(tpl.name)}</span>
+            </div>
+            <span class="tx-amt">$${Number(tpl.amount).toLocaleString()}</span>
+            <button class="del-x" onclick="deleteTemplate(${idx})">✕</button>
+          </div>
+        `).join('');
+      }
+
+      // Donut Chart (excluding 房屋)
+      const dailyTotal = Object.values(catSums).reduce((a, b) => a + b, 0);
+      document.getElementById('dailyExpCountBadge').textContent = `${dailyExpCount} 筆`;
+      document.getElementById('housingExcludedVal').textContent = `$${housingExp.toLocaleString()}`;
+
+      const donutBox = document.getElementById('donutSvgBox');
+      const legendBox = document.getElementById('donutLegend');
+
+      if (dailyTotal <= 0) {
+        donutBox.innerHTML = `
+          <svg width="170" height="170" viewBox="0 0 170 170">
+            <circle cx="85" cy="85" r="62" fill="none" stroke="#EDE7DF" stroke-width="24" />
+            <text x="85" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#8C8276">尚無日常支出</text>
+            <text x="85" y="102" text-anchor="middle" font-size="16" font-weight="800" fill="#3E3A35">$0</text>
+          </svg>`;
+        legendBox.innerHTML = '';
+      } else {
+        const activeCats = EXP_CATS.filter(c => c.name !== '房屋' && catSums[c.name] > 0)
+          .sort((a, b) => catSums[b.name] - catSums[a.name]);
+        const r = 62, cx = 85, cy = 85, circ = 2 * Math.PI * r;
+        let offset = 0;
+        const slices = activeCats.map(c => {
+          const val = catSums[c.name];
+          const pct = val / dailyTotal;
+          const dash = pct * circ;
+          const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.color}" stroke-width="24"
+            stroke-dasharray="${Math.max(0, dash - 2)} ${circ}" stroke-dashoffset="${-offset}"
+            transform="rotate(-90 ${cx} ${cy})" />`;
+          offset += dash;
+          return seg;
+        }).join('');
+
+        donutBox.innerHTML = `
+          <svg width="170" height="170" viewBox="0 0 170 170">
+            ${slices}
+            <text x="85" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#8C8276">日常支出 (${dailyExpCount}筆)</text>
+            <text x="85" y="101" text-anchor="middle" font-size="17" font-weight="800" fill="#3E3A35">$${dailyTotal.toLocaleString()}</text>
+          </svg>`;
+
+        legendBox.innerHTML = activeCats.map(c => {
+          const val = catSums[c.name];
+          const pct = Math.round((val / dailyTotal) * 100);
+          return `
+            <div class="legend-item">
+              <div class="legend-left">
+                <span class="color-dot" style="background:${c.color};"></span>
+                <span>${c.name} ${pct}%</span>
+              </div>
+              <span>$${val.toLocaleString()}</span>
+            </div>`;
+        }).join('');
+      }
+
+      // Finance Insight
+      const finInsight = document.getElementById('finInsightBox');
+      if (dailyTotal > 0) {
+        const topCat = Object.entries(catSums).sort((a, b) => b[1] - a[1])[0];
+        finInsight.textContent = `💡 本月日常消費以「${topCat[0]}」佔比最高（$${topCat[1].toLocaleString()}），排除固定房屋支出後，平均每筆日常開銷約 $${Math.round(dailyTotal / dailyExpCount).toLocaleString()}。`;
+      } else {
+        finInsight.textContent = `💡 本月尚未產生日常消費紀錄，可使用上方模板一鍵帶入每月固定支出。`;
+      }
+    }
+
+    function addTemplate() {
+      const cat = document.getElementById('tplCatSelect').value;
+      const nameInp = document.getElementById('tplNameInput');
+      const amtInp = document.getElementById('tplAmtInput');
+      const name = nameInp.value.trim();
+      const amt = parseFloat(amtInp.value);
+      if (!name || !amt || amt <= 0) {
+        showToast('請輸入模板名稱與金額');
+        return;
+      }
+      appState.templates.push({ id: 'tpl_' + Date.now(), category: cat, name, amount: amt });
+      nameInp.value = '';
+      amtInp.value = '';
+      persistData();
+      renderFinance();
+      showToast('已儲存固定支出模板');
+    }
+
+    function deleteTemplate(idx) {
+      appState.templates.splice(idx, 1);
+      persistData();
+      renderFinance();
+    }
+
+    function applyFixedTemplates() {
+      if (appState.templates.length === 0) {
+        showToast('請先新增固定支出項目');
+        return;
+      }
+      const targetDayStr = `${viewMonth}-01`;
+      const day = ensureDay(targetDayStr);
+      appState.templates.forEach(tpl => {
+        day.transactions.push({
+          id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'expense',
+          category: tpl.category,
+          note: tpl.name,
+          amount: Number(tpl.amount)
+        });
+      });
+      persistData();
+      renderToday();
+      renderFinance();
+      showToast(`已匯入 ${appState.templates.length} 筆至 ${viewMonth}-01`);
+    }
+
+    // Period Prediction Helper
+    function getPredictedPeriodDates() {
+      const periodDates = Object.keys(appState.days)
+        .filter(d => appState.days[d].period)
+        .sort();
+      if (periodDates.length === 0) return new Set();
+
+      // Group into cycle starts (gap > 10 days = new cycle)
+      const starts = [];
+      let prev = null;
+      periodDates.forEach(dStr => {
+        const dt = new Date(dStr + 'T00:00:00');
+        if (!prev || (dt - prev) / 86400000 > 10) {
+          starts.push(dt);
+        }
+        prev = dt;
+      });
+
+      let avgCycle = 28;
+      if (starts.length >= 2) {
+        let sum = 0, cnt = 0;
+        for (let i = 1; i < starts.length; i++) {
+          const diff = Math.round((starts[i] - starts[i - 1]) / 86400000);
+          if (diff >= 18 && diff <= 45) { sum += diff; cnt++; }
+        }
+        if (cnt > 0) avgCycle = Math.round(sum / cnt);
+      }
+
+      const lastStart = starts[starts.length - 1];
+      const predSet = new Set();
+      // Predict next 2 cycles (5 days each)
+      for (let c = 1; c <= 2; c++) {
+        for (let offset = 0; offset < 5; offset++) {
+          const pd = new Date(lastStart.getTime() + (avgCycle * c + offset) * 86400000);
+          const s = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, '0')}-${String(pd.getDate()).padStart(2, '0')}`;
+          if (!appState.days[s]?.period) predSet.add(s);
+        }
+      }
+      return predSet;
+    }
+
+    // Render Calendar
+    function renderCalendar() {
+      const [y, m] = viewMonth.split('-').map(Number);
+      document.getElementById('calMonthLabel').textContent = `${y}年 ${m}月`;
+
+      const firstDay = new Date(y, m - 1, 1).getDay();
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const todayStr = getTodayStr();
+      const predSet = getPredictedPeriodDates();
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="cal-cell empty"></div>`;
+      }
+
+      let exDays = 0, enDays = 0, happyWithEx = 0, moodDays = 0, positiveDays = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const rec = appState.days[dStr];
+        const isPeriod = rec && rec.period;
+        const isPred = !isPeriod && predSet.has(dStr);
+        const isToday = dStr === todayStr;
+
+        let moodEmoji = '';
+        let exDone = false;
+        let enDone = false;
+
+        if (rec) {
+          const mObj = MOODS.find(x => x.id === rec.mood);
+          if (mObj) {
+            moodEmoji = mObj.emoji;
+            moodDays++;
+            if (rec.mood === 'happy' || rec.mood === 'calm') positiveDays++;
+          }
+          if (rec.habits) {
+            exDone = rec.habits.some(h => h.name.includes('運動') && h.done);
+            enDone = rec.habits.some(h => h.name.includes('英文') && h.done);
+          }
+          if (exDone) {
+            exDays++;
+            if (rec.mood === 'happy' || rec.mood === 'calm') happyWithEx++;
+          }
+          if (enDone) enDays++;
+        }
+
+        const cls = ['cal-cell'];
+        if (isPeriod) cls.push('period');
+        if (isPred) cls.push('predicted');
+        if (isToday) cls.push('today-ring');
+
+        html += `
+          <div class="${cls.join(' ')}" onclick="jumpToDate('${dStr}')">
+            <span class="cal-num">${d}</span>
+            <span class="cal-mood">${moodEmoji}</span>
+            <div class="cal-dots">
+              ${exDone ? '<span class="h-dot ex"></span>' : ''}
+              ${enDone ? '<span class="h-dot en"></span>' : ''}
+            </div>
+          </div>`;
+      }
+
+      document.getElementById('calGrid').innerHTML = html;
+
+      // Monthly Insight
+      const calInsight = document.getElementById('calInsightBox');
+      if (exDays > 0 && happyWithEx > 0) {
+        const pct = Math.round((happyWithEx / exDays) * 100);
+        calInsight.textContent = `🌿 本月運動累積 ${exDays} 天、英文 ${enDays} 天；有運動的日子裡，高達 ${pct}% 心情保持開心或平靜！`;
+      } else if (moodDays > 0) {
+        const posPct = Math.round((positiveDays / moodDays) * 100);
+        calInsight.textContent = `🌿 本月已記錄 ${moodDays} 天心情，正向（開心／平靜）比例為 ${posPct}%；運動累積 ${exDays} 天、英文 ${enDays} 天。`;
+      } else {
+        calInsight.textContent = `🌿 點擊月曆中任一日期即可直接跳轉補記心情、習慣與生理期狀態。`;
+      }
+    }
+
+    function jumpToDate(dStr) {
+      currentDate = dStr;
+      switchTab('today');
+    }
+
+    // 12-Month Trend Analysis Modal
+    function openTrendModal() {
+      const now = new Date();
+      const months = [];
+      for (let i = 11; i >= 0; i--) {
+        const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        const daysInM = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+        months.push({
+          ym,
+          year: dt.getFullYear(),
+          month: dt.getMonth() + 1,
+          daysInM,
+          dailyExp: 0,
+          inc: 0,
+          exDays: 0,
+          enDays: 0,
+          moodCounts: { happy: 0, calm: 0, tired: 0, anxious: 0, sad: 0 }
+        });
+      }
+
+      Object.keys(appState.days).forEach(dStr => {
+        const ym = dStr.slice(0, 7);
+        const mObj = months.find(x => x.ym === ym);
+        if (!mObj) return;
+        const rec = appState.days[dStr];
+        if (rec.mood && mObj.moodCounts[rec.mood] !== undefined) {
+          mObj.moodCounts[rec.mood]++;
+        }
+        if (rec.habits) {
+          if (rec.habits.some(h => h.name.includes('運動') && h.done)) mObj.exDays++;
+          if (rec.habits.some(h => h.name.includes('英文') && h.done)) mObj.enDays++;
+        }
+        (rec.transactions || []).forEach(tx => {
+          const amt = Number(tx.amount) || 0;
+          if (tx.type === 'income') mObj.inc += amt;
+          else if (tx.category !== '房屋') mObj.dailyExp += amt;
+        });
+      });
+
+      // Finance stats
+      const activeFinMonths = months.filter(m => m.dailyExp > 0 || m.inc > 0);
+      const avgExp = activeFinMonths.length
+        ? Math.round(activeFinMonths.reduce((s, m) => s + m.dailyExp, 0) / activeFinMonths.length)
+        : 0;
+      const expMonths = months.filter(m => m.dailyExp > 0);
+      const maxExpM = expMonths.length ? expMonths.reduce((a, b) => b.dailyExp > a.dailyExp ? b : a) : null;
+      const minExpM = expMonths.length ? expMonths.reduce((a, b) => b.dailyExp < a.dailyExp ? b : a) : null;
+
+      // Habit stats
+      const avgExPct = Math.round(months.reduce((s, m) => s + (m.exDays / m.daysInM) * 100, 0) / 12);
+      const avgEnPct = Math.round(months.reduce((s, m) => s + (m.enDays / m.daysInM) * 100, 0) / 12);
+
+      // Mood totals
+      const totalMoods = { happy: 0, calm: 0, tired: 0, anxious: 0, sad: 0 };
+      let bestMoodM = null, bestPosRatio = -1;
+      months.forEach(m => {
+        let mSum = 0;
+        Object.keys(totalMoods).forEach(k => {
+          totalMoods[k] += m.moodCounts[k];
+          mSum += m.moodCounts[k];
+        });
+        if (mSum > 0) {
+          const ratio = (m.moodCounts.happy + m.moodCounts.calm) / mSum;
+          if (ratio > bestPosRatio) { bestPosRatio = ratio; bestMoodM = m; }
+        }
+      });
+      const allMoodCount = Object.values(totalMoods).reduce((a, b) => a + b, 0);
+
+      // Period cycle stats (last 12 months)
+      const firstYm = months[0].ym;
+      const pDates = Object.keys(appState.days)
+        .filter(d => d.slice(0, 7) >= firstYm && appState.days[d].period)
+        .sort();
+      const pStarts = [];
+      let prevP = null;
+      pDates.forEach(dStr => {
+        const dt = new Date(dStr + 'T00:00:00');
+        if (!prevP || (dt - prevP) / 86400000 > 10) pStarts.push(dt);
+        prevP = dt;
+      });
+      const intervals = [];
+      for (let i = 1; i < pStarts.length; i++) {
+        const diff = Math.round((pStarts[i] - pStarts[i - 1]) / 86400000);
+        if (diff >= 18 && diff <= 45) intervals.push(diff);
+      }
+      const avgCycle = intervals.length ? (intervals.reduce((a, b) => a + b, 0) / intervals.length).toFixed(1) : '--';
+      const minCycle = intervals.length ? Math.min(...intervals) : '--';
+      const maxCycle = intervals.length ? Math.max(...intervals) : '--';
+
+      window._trendMonths = months;
+
+      const latest = months[11];
+      document.getElementById('trendBody').innerHTML = `
+        <!-- Card 1: 12M Finance -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px;">💰 日常收支走勢（不含房屋）</div>
+          <div class="trend-legend-row">
+            <span style="color:#D99B66;">● 日常支出</span>
+            <span style="color:#5E8B7E;">● 總收入</span>
+          </div>
+          <div id="finTrendReadout" class="trend-readout">
+            ${latest.year}年${latest.month}月　支 $${latest.dailyExp.toLocaleString()}　收 $${latest.inc.toLocaleString()}
+          </div>
+          ${buildDualLineSvg(months, 'dailyExp', 'inc', '#D99B66', '#5E8B7E', 'fin')}
+          <div class="stat-3">
+            <div class="stat-mini">
+              <div class="k">月均日常支出</div>
+              <div class="v">$${avgExp.toLocaleString()}</div>
+            </div>
+            <div class="stat-mini" style="background:#FDF0F2;">
+              <div class="k" style="color:#C85A5A;">最高支出月</div>
+              <div class="v" style="color:#C85A5A;">${maxExpM ? `${maxExpM.month}月 $${maxExpM.dailyExp.toLocaleString()}` : '--'}</div>
+            </div>
+            <div class="stat-mini" style="background:#EDF7F3;">
+              <div class="k" style="color:#3D8B68;">最低支出月</div>
+              <div class="v" style="color:#3D8B68;">${minExpM ? `${minExpM.month}月 $${minExpM.dailyExp.toLocaleString()}` : '--'}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: 12M Habits -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px;">🏃 年度習慣達成曲線</div>
+          <div class="trend-legend-row">
+            <span style="color:#3D8B68;">● 運動達成率</span>
+            <span style="color:#4A7FB5;">● 英文達成率</span>
+          </div>
+          <div id="habTrendReadout" class="trend-readout">
+            ${latest.year}年${latest.month}月　運動 ${Math.round(latest.exDays/latest.daysInM*100)}% (${latest.exDays}天)　英文 ${Math.round(latest.enDays/latest.daysInM*100)}% (${latest.enDays}天)
+          </div>
+          ${buildDualLineSvg(months.map(m => ({
+            ...m,
+            exPct: Math.round((m.exDays / m.daysInM) * 100),
+            enPct: Math.round((m.enDays / m.daysInM) * 100)
+          })), 'exPct', 'enPct', '#3D8B68', '#4A7FB5', 'hab', 100)}
+          <div class="stat-3" style="grid-template-columns:repeat(2,1fr);">
+            <div class="stat-mini" style="background:#EDF7F3;">
+              <div class="k" style="color:#3D8B68;">年均運動達成率</div>
+              <div class="v" style="color:#3D8B68;">${avgExPct}%</div>
+            </div>
+            <div class="stat-mini" style="background:#EBF3FA;">
+              <div class="k" style="color:#4A7FB5;">年均英文達成率</div>
+              <div class="v" style="color:#4A7FB5;">${avgEnPct}%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: 12M Mood -->
+        <div class="card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div class="card-title">🌡️ 近一年心情溫度計</div>
+            <span class="badge">${allMoodCount} 天紀錄</span>
+          </div>
+          <div class="mood-bar-track">
+            ${MOODS.map(m => {
+              const pct = allMoodCount ? (totalMoods[m.id] / allMoodCount) * 100 : 0;
+              return pct > 0 ? `<div style="width:${pct}%;background:${m.color};"></div>` : '';
+            }).join('')}
+          </div>
+          <div class="mood-5-grid">
+            ${MOODS.map(m => {
+              const pct = allMoodCount ? Math.round((totalMoods[m.id] / allMoodCount) * 100) : 0;
+              return `
+                <div class="mood-5-box">
+                  <div style="font-size:18px;">${m.emoji}</div>
+                  <div style="font-size:11px;font-weight:700;color:var(--muted);">${m.label}</div>
+                  <div style="font-size:13px;font-weight:800;">${pct}%</div>
+                </div>`;
+            }).join('')}
+          </div>
+          <div class="insight-box">
+            ✨ ${bestMoodM ? `正向心情（開心＋平靜）最高月份為 <b>${bestMoodM.year}年${bestMoodM.month}月</b>（${Math.round(bestPosRatio * 100)}%）。` : '持續累積心情紀錄後，這裡會自動分析你的年度情緒高峰月份。'}
+          </div>
+        </div>
+
+        <!-- Card 4: 12M Period -->
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title" style="margin-bottom:8px;">🌸 近一年生理期週期統計</div>
+          <div class="stat-3">
+            <div class="stat-mini" style="background:var(--pink-bg);">
+              <div class="k" style="color:#B84A62;">平均週期</div>
+              <div class="v" style="color:#B84A62;">${avgCycle} 天</div>
+            </div>
+            <div class="stat-mini">
+              <div class="k">最短間隔</div>
+              <div class="v">${minCycle} 天</div>
+            </div>
+            <div class="stat-mini">
+              <div class="k">最長間隔</div>
+              <div class="v">${maxCycle} 天</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('trendModal').classList.add('show');
+    }
+
+    function buildDualLineSvg(data, keyA, keyB, colorA, colorB, kind, fixedMax) {
+      const w = 320, h = 118, padL = 14, padR = 14, padT = 14, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = fixedMax || Math.max(100, ...data.map(d => Math.max(d[keyA], d[keyB])));
+
+      const ptsA = [], ptsB = [];
+      data.forEach((d, i) => {
+        const x = padL + (i / (data.length - 1)) * plotW;
+        const yA = padT + plotH - (d[keyA] / maxVal) * plotH;
+        const yB = padT + plotH - (d[keyB] / maxVal) * plotH;
+        ptsA.push({ x, y: yA, m: d.month, idx: i });
+        ptsB.push({ x, y: yB, m: d.month, idx: i });
+      });
+
+      const polyA = ptsA.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const polyB = ptsB.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+      const gridLines = [0, 0.5, 1].map(r => {
+        const gy = (padT + plotH * r).toFixed(1);
+        return `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="#EDE7DF" stroke-dasharray="3 3" stroke-width="1" />`;
+      }).join('');
+
+      const dotsAndLabels = ptsA.map((p, i) => `
+        <circle cx="${ptsB[i].x.toFixed(1)}" cy="${ptsB[i].y.toFixed(1)}" r="3.2" fill="#fff" stroke="${colorB}" stroke-width="2" />
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="#fff" stroke="${colorA}" stroke-width="2" />
+        <text x="${p.x.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="10" font-weight="700" fill="#8C8276">${p.m}</text>
+        <rect x="${(p.x - 12).toFixed(1)}" y="0" width="24" height="${h}" fill="transparent" style="cursor:pointer;" onclick="selectTrendMonth('${kind}', ${i})" />
+      `).join('');
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;">
+          ${gridLines}
+          <polyline fill="none" stroke="${colorB}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${polyB}" />
+          <polyline fill="none" stroke="${colorA}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${polyA}" />
+          ${dotsAndLabels}
+        </svg>`;
+    }
+
+    function selectTrendMonth(kind, idx) {
+      const m = window._trendMonths[idx];
+      if (!m) return;
+      if (kind === 'fin') {
+        document.getElementById('finTrendReadout').textContent =
+          `${m.year}年${m.month}月　支 $${m.dailyExp.toLocaleString()}　收 $${m.inc.toLocaleString()}`;
+      } else {
+        document.getElementById('habTrendReadout').textContent =
+          `${m.year}年${m.month}月　運動 ${Math.round(m.exDays/m.daysInM*100)}% (${m.exDays}天)　英文 ${Math.round(m.enDays/m.daysInM*100)}% (${m.enDays}天)`;
+      }
+    }
+
+    // Backup & Restore
+    function checkBackupReminder() {
+      const last = appState.lastBackupAt || 0;
+      const daysSince = (Date.now() - last) / 86400000;
+      const hasData = Object.keys(appState.days).length > 0;
+      document.getElementById('backupDot').classList.toggle('show', hasData && daysSince >= 14);
+    }
+
+    function openBackupModal() {
+      const last = appState.lastBackupAt
+        ? new Date(appState.lastBackupAt).toLocaleDateString('zh-TW')
+        : '尚未備份';
+      document.getElementById('lastBackupInfo').textContent = `上次備份日期：${last}`;
+      document.getElementById('backupModal').classList.add('show');
+    }
+
+    function exportBackup() {
+      appState.lastBackupAt = Date.now();
+      persistData();
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `daily-journal-backup-${getTodayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      openBackupModal();
+      showToast('已下載備份檔案');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== 'object' || !parsed.days) {
+            showToast('備份檔案格式不正確');
+            return;
+          }
+          appState = parsed;
+          persistData();
+          renderAll();
+          closeModal('backupModal');
+          showToast('資料還原成功！');
+        } catch (err) {
+          showToast('讀取檔案失敗');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('show');
+    }
+
+    // PWA Install
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function triggerInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; });
+      } else {
+        showToast('請點瀏覽器右上角 ⋮ → 加到主畫面 / 安裝');
+      }
+    }
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderToday();
+      renderFinance();
+      renderCalendar();
+      checkBackupReminder();
+    }
+
+    // Initialize immediately
+    renderAll();
   </script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
-          },
-          colors: {
-            cream: '#FBF9F5',
-            card: '#FFFFFF',
-            warmgray: '#F2EFE9',
-            morandi: {
-              sage: '#6B9080',
-              blue: '#5C80BC',
-              rose: '#D98A9C',
-              ochre: '#D4A373',
-              slate: '#5C677D',
-              text: '#4A4238',
-              muted: '#8C867E'
-            }
-          }
-        }
-      }
-    }
-  </script>
-
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-    ::-webkit-scrollbar {
-      width: 4px;
-      height: 4px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #E2DDD5;
-      border-radius: 9999px;
-    }
-    body {
-      background-color: #EFECE6;
-      color: #4A4238;
-      -webkit-tap-highlight-color: transparent;
-    }
-    @keyframes fadeInScale {
-      from { opacity: 0; transform: scale(0.96); }
-      to { opacity: 1; transform: scale(1); }
-    }
-    .animate-modal {
-      animation: fadeInScale 0.2s ease-out forwards;
-    }
-    .pie-slice {
-      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
-      transform-origin: 110px 110px;
-      cursor: pointer;
-    }
-    .pie-slice:hover {
-      opacity: 0.9;
-    }
-    .native-date-overlay::-webkit-calendar-picker-indicator {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      cursor: pointer;
-    }
-  </style>
-</head>
-<body class="min-h-screen flex justify-center items-start sm:py-5">
-
-  <!-- 手機直向主容器 -->
-  <div id="app-container" class="w-full max-w-md min-h-screen sm:min-h-[840px] sm:max-h-[900px] bg-cream sm:rounded-[2rem] sm:shadow-2xl sm:border sm:border-[#E6E1D8] flex flex-col relative overflow-hidden">
-
-    <!-- ==================== 頂部狀態列 ==================== -->
-    <header class="bg-cream/95 backdrop-blur-md sticky top-0 z-20 px-3.5 pt-3.5 pb-3 border-b border-[#EAE5DC]">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span class="text-[11px] font-extrabold tracking-wider text-morandi-muted uppercase whitespace-nowrap">DAILY PWA</span>
-          <span id="pwa-installed-badge" class="hidden text-[10px] font-bold bg-morandi-sage/15 text-morandi-sage px-2 py-0.5 rounded-full whitespace-nowrap">APP</span>
-        </div>
-
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button onclick="openTrendModal()" class="flex items-center gap-1 text-xs font-bold bg-morandi-ochre/15 hover:bg-morandi-ochre/25 text-[#B87D4B] px-2.5 py-1.5 rounded-full active:scale-95 transition whitespace-nowrap">
-            <span>📈</span>
-            <span>趨勢</span>
-          </button>
-
-          <button id="btn-install-pwa" onclick="triggerInstallPWA()" class="flex items-center gap-1 text-xs font-bold bg-morandi-sage/15 hover:bg-morandi-sage/25 text-morandi-sage px-2.5 py-1.5 rounded-full active:scale-95 transition whitespace-nowrap">
-            <span>📲</span>
-            <span>安裝</span>
-          </button>
-
-          <button onclick="openBackupModal()" class="relative flex items-center gap-1 text-xs font-semibold bg-warmgray hover:bg-[#E7E1D6] text-morandi-text px-2.5 py-1.5 rounded-full active:scale-95 transition whitespace-nowrap">
-            <span>💾</span>
-            <span>備份</span>
-            <span id="backup-alert-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-cream" title="已超過 14 天未備份"></span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 第二列（分頁一專用）：單一統一日期切換列 -->
-      <div id="date-navigator" class="mt-2.5 flex items-center justify-between bg-warmgray rounded-2xl p-1 gap-1">
-        <button onclick="changeDay(-1)" class="p-2 rounded-xl hover:bg-white/80 active:scale-95 transition text-morandi-text shrink-0" aria-label="前一天">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
-        </button>
-
-        <div class="flex-1 min-w-0 flex items-center justify-center gap-1.5">
-          <div class="relative inline-flex items-center justify-center gap-1 bg-white px-3 py-1.5 rounded-xl border border-[#E6E1D8] shadow-2xs cursor-pointer max-w-full">
-            <span id="current-date-display" class="text-xs sm:text-sm font-extrabold text-morandi-text tracking-tight whitespace-nowrap">2026/12/10 (四)</span>
-            <svg class="w-3.5 h-3.5 text-morandi-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"/></svg>
-            <input type="date" id="date-picker-input" onchange="onDatePickerChange(event)" class="native-date-overlay absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="選擇日期">
-          </div>
-
-          <span id="today-badge" class="text-[11px] font-bold bg-morandi-ochre text-white px-2 py-1 rounded-xl shrink-0 whitespace-nowrap">今天</span>
-          <button id="btn-back-today" onclick="goToToday()" class="hidden text-[11px] font-bold bg-morandi-sage text-white px-2 py-1 rounded-xl shrink-0 whitespace-nowrap active:scale-95 transition">
-            回今天
-          </button>
-        </div>
-
-        <button onclick="changeDay(1)" class="p-2 rounded-xl hover:bg-white/80 active:scale-95 transition text-morandi-text shrink-0" aria-label="下一天">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 5l7 7-7 7"/></svg>
-        </button>
-      </div>
-
-      <!-- 第二列（分頁二與三專用）：年份與月份切換控制器 -->
-      <div id="month-navigator" class="hidden mt-2.5 flex
+</body>
+</html>
